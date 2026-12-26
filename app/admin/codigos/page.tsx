@@ -18,20 +18,49 @@ export default async function AdminCodigosPage() {
     orderBy: { createdAt: "desc" },
   });
 
-  // Totales por código a partir de las órdenes pagadas (las canceladas siguen contando)
-  const stats =
+  // Totales por código y estado. Ventas = pedidos pagados o entregados
+  const grouped =
     codes.length > 0
       ? await prisma.order.groupBy({
-          by: ["discountCode"],
+          by: ["discountCode", "status"],
           where: {
             discountCode: { in: codes.map((c) => c.code) },
             status: { not: "FAILED" },
           },
-          _sum: { discountAmount: true },
+          _count: { _all: true },
+          _sum: { total: true, discountAmount: true },
           _max: { createdAt: true },
         })
       : [];
-  const statsMap = new Map(stats.map((s) => [s.discountCode, s]));
+
+  type CodeStats = {
+    orders: number;
+    revenue: number;
+    totalDiscount: number;
+    cancelled: number;
+    lastUsedAt: Date | null;
+  };
+  const statsMap = new Map<string, CodeStats>();
+  for (const g of grouped) {
+    if (!g.discountCode) continue;
+    const s = statsMap.get(g.discountCode) ?? {
+      orders: 0,
+      revenue: 0,
+      totalDiscount: 0,
+      cancelled: 0,
+      lastUsedAt: null,
+    };
+    if (g.status === "CANCELLED") {
+      s.cancelled += g._count._all;
+    } else {
+      s.orders += g._count._all;
+      s.revenue += g._sum.total ?? 0;
+      s.totalDiscount += g._sum.discountAmount ?? 0;
+    }
+    const last = g._max.createdAt;
+    if (last && (!s.lastUsedAt || last > s.lastUsedAt)) s.lastUsedAt = last;
+    statsMap.set(g.discountCode, s);
+  }
 
   const now = new Date();
   const rows: AdminDiscountCode[] = codes.map((c) => {
@@ -49,8 +78,11 @@ export default async function AdminCodigosPage() {
       expiresAt: c.expiresAt?.toISOString() ?? null,
       active: c.active,
       status: getCodeStatus(c, now),
-      totalDiscount: s?._sum.discountAmount ?? 0,
-      lastUsedAt: s?._max.createdAt?.toISOString() ?? null,
+      orders: s?.orders ?? 0,
+      revenue: s?.revenue ?? 0,
+      totalDiscount: s?.totalDiscount ?? 0,
+      cancelled: s?.cancelled ?? 0,
+      lastUsedAt: s?.lastUsedAt?.toISOString() ?? null,
     };
   });
 

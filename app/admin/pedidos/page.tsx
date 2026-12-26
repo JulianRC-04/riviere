@@ -3,6 +3,7 @@ import Link from "next/link";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/prisma";
 import { PedidoActions } from "@/components/admin/pedido-actions";
+import { isValidCodeFormat, normalizeCode } from "@/src/lib/discount-codes";
 
 export const dynamic = "force-dynamic";
 
@@ -37,11 +38,20 @@ const STATUS_STYLE: Record<string, string> = {
   CANCELLED: "bg-red-50 text-red-600 border-red-200",
 };
 
-export default async function AdminPedidosPage() {
+export default async function AdminPedidosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ codigo?: string }>;
+}) {
   const session = await auth();
   if (!session) redirect("/login");
 
+  const rawCode = (await searchParams).codigo;
+  const codigo = rawCode ? normalizeCode(rawCode) : null;
+  const filterCode = codigo && isValidCodeFormat(codigo) ? codigo : null;
+
   const orders = await prisma.order.findMany({
+    where: filterCode ? { discountCode: filterCode } : undefined,
     orderBy: { createdAt: "desc" },
     include: { items: true },
   });
@@ -62,6 +72,9 @@ export default async function AdminPedidosPage() {
   const paid = orders.filter((o) => o.status === "PAID").length;
   const delivered = orders.filter((o) => o.status === "DELIVERED").length;
   const pending = orders.filter((o) => o.status === "PENDING_PAYMENT").length;
+  const effective = orders.filter((o) => o.status === "PAID" || o.status === "DELIVERED");
+  const codeRevenue = effective.reduce((sum, o) => sum + o.total, 0);
+  const codeDiscount = effective.reduce((sum, o) => sum + o.discountAmount, 0);
 
   return (
     <main className="min-h-screen bg-riviere-bone pt-20 text-[#111]">
@@ -71,8 +84,42 @@ export default async function AdminPedidosPage() {
             Admin
           </Link>
           <span className="mx-2">/</span>
-          <span className="text-riviere-ink">Pedidos</span>
+          {filterCode ? (
+            <>
+              <Link href="/admin/pedidos" className="transition-colors hover:text-riviere-ink">
+                Pedidos
+              </Link>
+              <span className="mx-2">/</span>
+              <span className="font-mono text-riviere-ink">{filterCode}</span>
+            </>
+          ) : (
+            <span className="text-riviere-ink">Pedidos</span>
+          )}
         </nav>
+
+        {filterCode && (
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border border-riviere-ink/10 bg-white px-6 py-4">
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.18em] text-riviere-smoke">
+                Pedidos con el código
+              </p>
+              <p className="mt-1 font-mono text-sm">{filterCode}</p>
+              <p className="mt-2 text-xs text-riviere-smoke">
+                Ventas {COP.format(codeRevenue)} · Descuento dado {COP.format(codeDiscount)}
+                {effective.length > 0 &&
+                  ` · Ticket promedio ${COP.format(Math.round(codeRevenue / effective.length))}`}
+              </p>
+            </div>
+            <div className="flex gap-4 text-[11px] uppercase tracking-[0.14em]">
+              <Link href="/admin/codigos" className="text-riviere-smoke hover:text-riviere-ink">
+                ← Códigos
+              </Link>
+              <Link href="/admin/pedidos" className="text-riviere-smoke hover:text-riviere-ink">
+                Quitar filtro
+              </Link>
+            </div>
+          </div>
+        )}
 
         <div className="mb-8 flex items-end justify-between gap-4">
           <div>
@@ -86,7 +133,7 @@ export default async function AdminPedidosPage() {
         {orders.length === 0 ? (
           <div className="border border-riviere-ink/10 bg-white px-8 py-16 text-center">
             <p className="text-sm uppercase tracking-[0.18em] text-riviere-smoke">
-              Sin pedidos aún
+              {filterCode ? "Ningún pedido usó este código" : "Sin pedidos aún"}
             </p>
           </div>
         ) : (
@@ -147,7 +194,7 @@ export default async function AdminPedidosPage() {
                 </div>
 
                 {/* Items */}
-                <div className="border-t border-riviere-ink/8">
+                <div className="overflow-x-auto border-t border-riviere-ink/8">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="bg-riviere-stone/30">
@@ -209,7 +256,13 @@ export default async function AdminPedidosPage() {
                             colSpan={5}
                             className="px-6 py-2 text-right text-[10px] uppercase tracking-[0.12em] text-emerald-700"
                           >
-                            Descuento ({order.discountCode}
+                            Descuento (
+                            <Link
+                              href={`/admin/pedidos?codigo=${encodeURIComponent(order.discountCode)}`}
+                              className="underline-offset-2 hover:underline"
+                            >
+                              {order.discountCode}
+                            </Link>
                             {order.discountType === "PERCENT"
                               ? ` · ${order.discountValue}%`
                               : ""}

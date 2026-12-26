@@ -23,6 +23,7 @@ export type CodeRejection =
   | "EXPIRED"
   | "EXHAUSTED"
   | "MIN_SUBTOTAL"
+  | "NO_ELIGIBLE_ITEMS"
   | "PER_EMAIL_LIMIT";
 
 export type CodeStatus = "ACTIVE" | "INACTIVE" | "SCHEDULED" | "EXPIRED" | "EXHAUSTED";
@@ -35,6 +36,7 @@ export const REJECTION_DETAIL: Record<CodeRejection, string> = {
   EXPIRED: "El código expiró",
   EXHAUSTED: "El código alcanzó su límite de usos",
   MIN_SUBTOTAL: "La compra no alcanza el mínimo del código",
+  NO_ELIGIBLE_ITEMS: "El carrito solo tiene productos en oferta; los códigos no aplican a ofertas",
   PER_EMAIL_LIMIT: "El cliente ya usó este código el máximo de veces",
 };
 
@@ -103,12 +105,22 @@ export type ValidateResult =
   | { ok: false; reason: CodeRejection };
 
 /**
+ * Subtotal sobre el que se calcula el código: los códigos no se acumulan con
+ * ofertas, así que solo cuentan los productos sin descuento propio.
+ */
+export function discountBase(subtotal: number, saleSubtotal: number): number {
+  return Math.max(0, subtotal - saleSubtotal);
+}
+
+/**
  * Valida un código contra el subtotal (ya con descuentos de producto) y,
  * si se conoce, el email del cliente. Devuelve el snapshot a guardar.
+ * `saleSubtotal` es la parte del subtotal que corresponde a productos en oferta.
  */
 export async function validateDiscountCode(params: {
   code: unknown;
   subtotal: number;
+  saleSubtotal?: number;
   email?: unknown;
 }): Promise<ValidateResult> {
   const code = normalizeCode(params.code);
@@ -120,7 +132,10 @@ export async function validateDiscountCode(params: {
   const rejection = statusRejection(getCodeStatus(record));
   if (rejection) return { ok: false, reason: rejection };
 
-  if (params.subtotal < record.minSubtotal) {
+  // La compra mínima se mide sobre los productos a los que aplica el código
+  const base = discountBase(params.subtotal, params.saleSubtotal ?? 0);
+  if (base <= 0) return { ok: false, reason: "NO_ELIGIBLE_ITEMS" };
+  if (base < record.minSubtotal) {
     return { ok: false, reason: "MIN_SUBTOTAL" };
   }
 
@@ -143,7 +158,7 @@ export async function validateDiscountCode(params: {
       code: record.code,
       type: record.type,
       value: record.value,
-      amount: computeDiscount(record.type, record.value, params.subtotal),
+      amount: computeDiscount(record.type, record.value, base),
     },
   };
 }

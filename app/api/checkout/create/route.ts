@@ -164,6 +164,7 @@ export async function POST(req: NextRequest) {
     const productMap = new Map(products.map((p) => [p.id, p]));
 
     let subtotal = 0;
+    let saleSubtotal = 0; // parte del subtotal con descuento de producto
     const orderItems: {
       productId: string;
       estilo: string;
@@ -209,6 +210,7 @@ export async function POST(req: NextRequest) {
 
       const precioFinal = precioConDcto(product.precio, product.dcto);
       subtotal += precioFinal * item.cantidad;
+      if (precioFinal < product.precio) saleSubtotal += precioFinal * item.cantidad;
       orderItems.push({
         productId: product.id,
         estilo: product.estilo,
@@ -243,6 +245,7 @@ export async function POST(req: NextRequest) {
       const validation = await validateDiscountCode({
         code: discountCode,
         subtotal,
+        saleSubtotal,
         email: customer.email,
       });
       if (!validation.ok) {
