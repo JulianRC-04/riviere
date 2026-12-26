@@ -5,6 +5,7 @@ import {
   PUBLIC_INVALID_CODE_MESSAGE,
   validateDiscountCode,
 } from "@/src/lib/discount-codes";
+import { consumeRateLimit, getClientIp, LIMITS, refundRateLimit } from "@/src/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -25,13 +26,26 @@ function invalid() {
 // Vista previa del descuento. El cobro real se recalcula en /api/checkout/create.
 export async function POST(req: NextRequest) {
   try {
+    const rateKey = `discount:${getClientIp(req.headers)}`;
+    const rate = await consumeRateLimit(
+      rateKey,
+      LIMITS.discountIp.limit,
+      LIMITS.discountIp.windowMs,
+    );
+    if (!rate.ok) {
+      return NextResponse.json(
+        { error: "Demasiados intentos con códigos. Espera unos minutos.", code: "RATE_LIMITED" },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } },
+      );
+    }
+
     const body = (await req.json()) as {
       code?: string;
       items?: PreviewItem[];
       email?: string;
     };
 
-    const items = Array.isArray(body?.items) ? body.items.slice(0, 100) : [];
+    const items = Array.isArray(body?.items) ? body.items.slice(0, 50) : [];
     if (typeof body?.code !== "string" || items.length === 0) return invalid();
 
     // Subtotal con precios de la BD (ya con descuento de producto)
@@ -49,7 +63,7 @@ export async function POST(req: NextRequest) {
       const existe = product?.variantes.some(
         (v) => v.talla === item.talla && v.color === (item.color ?? ""),
       );
-      if (!product || !existe || !Number.isInteger(cantidad) || cantidad < 1) {
+      if (!product || !existe || !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 20) {
         return invalid();
       }
       subtotal += precioConDcto(product.precio, product.dcto) * cantidad;
@@ -61,6 +75,7 @@ export async function POST(req: NextRequest) {
       email: body.email,
     });
     if (!validation.ok) return invalid();
+    await refundRateLimit(rateKey);
 
     const { code, type, value, amount } = validation.snapshot;
     return NextResponse.json({ code, type, value, amount, subtotal });

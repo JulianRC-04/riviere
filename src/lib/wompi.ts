@@ -41,7 +41,8 @@ export function generateIntegrityHash(
   amountInCents: number,
   currency = "COP",
 ): string {
-  const secret = process.env.WOMPI_INTEGRITY_SECRET!;
+  const secret = process.env.WOMPI_INTEGRITY_SECRET?.trim();
+  if (!secret) throw new Error("Falta WOMPI_INTEGRITY_SECRET");
   const raw = `${reference}${amountInCents}${currency}${secret}`;
   return createHash("sha256").update(raw).digest("hex");
 }
@@ -67,8 +68,16 @@ function getNestedValue(obj: unknown, path: string): string {
 }
 
 export function validateWebhookSignature(body: WompiWebhookBody): boolean {
-  const secret = process.env.WOMPI_EVENTS_SECRET!;
+  // Sin secreto la firma sería predecible: se rechaza todo
+  const secret = process.env.WOMPI_EVENTS_SECRET?.trim();
+  if (!secret) {
+    console.error("[wompi] Falta WOMPI_EVENTS_SECRET; webhook rechazado");
+    return false;
+  }
   const { properties, checksum } = body.signature;
+  if (!Array.isArray(properties) || properties.length === 0 || typeof checksum !== "string") {
+    return false;
+  }
 
   const values = properties.map((prop) => getNestedValue(body, prop));
   const raw = `${values.join("")}${body.timestamp}${secret}`;

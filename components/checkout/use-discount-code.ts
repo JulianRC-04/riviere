@@ -71,6 +71,12 @@ export function useDiscountCode(items: CartItem[]) {
         const data = (await res.json()) as Partial<AppliedDiscount> & { error?: string };
         if (id !== requestId.current) return false; // respuesta vieja
 
+        // Límite de intentos: no se descarta el código ya aplicado
+        if (res.status === 429) {
+          if (!opts.silent) setError(data.error ?? GENERIC_ERROR);
+          return false;
+        }
+
         if (!res.ok || !data.code || typeof data.amount !== "number") {
           setApplied(null);
           writeStored(null);
