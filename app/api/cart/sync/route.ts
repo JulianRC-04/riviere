@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { precioConDcto } from "@/src/lib/pricing";
+import { getImageForColor } from "@/src/lib/product-images";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +23,14 @@ export async function POST(req: NextRequest) {
 
     const productIds = [...new Set(items.map((i) => String(i.productId)))];
     const products = await prisma.product.findMany({
-      where: { id: { in: productIds } },
-      include: { variantes: true },
+      where: { id: { in: productIds }, archivedAt: null },
+      include: {
+        variantes: true,
+        images: {
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+          select: { color: true, thumbUrl: true },
+        },
+      },
     });
     const productMap = new Map(products.map((p) => [p.id, p]));
 
@@ -47,6 +54,7 @@ export async function POST(req: NextRequest) {
         precioOriginal: product.precio,
         dcto: product.dcto,
         stock: variante.cantidad,
+        imagen: getImageForColor(product.images, color)?.thumbUrl ?? "",
       };
     });
 

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { memo } from "react";
 import { Button } from "@/components/ui/button";
-import { getProductImage } from "@/src/lib/product-images";
+import { getMainImage } from "@/src/lib/product-images";
 import { getProductCatalogStatus } from "@/src/lib/product-display";
 import type { MergedProduct } from "@/src/lib/products-store";
 
@@ -20,6 +20,7 @@ type ProductCardProps = {
 
 function ProductCardComponent({ product }: ProductCardProps) {
   const catalogStatus = getProductCatalogStatus(product);
+  const image = getMainImage(product.images);
 
   return (
     <article className="group">
@@ -29,13 +30,20 @@ function ProductCardComponent({ product }: ProductCardProps) {
         aria-label={`Ver producto ${product.estilo}`}
       >
         <div className="relative aspect-[4/5] overflow-hidden bg-riviere-stone">
-          <Image
-            src={getProductImage(product.estilo)}
-            alt={`Camisa RIVIERE estilo ${product.estilo}`}
-            fill
-            sizes="(min-width: 1280px) 25vw, (min-width: 768px) 50vw, 100vw"
-            className="object-cover transition duration-700 group-hover:scale-[1.025]"
-          />
+          {image ? (
+            <Image
+              src={image.thumbUrl}
+              alt={`Camisa RIVIERE estilo ${product.estilo}`}
+              fill
+              unoptimized
+              sizes="(min-width: 1280px) 25vw, (min-width: 768px) 50vw, 100vw"
+              className="object-cover transition duration-700 group-hover:scale-[1.025]"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-[10px] uppercase tracking-[0.3em] text-riviere-smoke/60">
+              RIVIERE
+            </div>
+          )}
         </div>
       </Link>
 

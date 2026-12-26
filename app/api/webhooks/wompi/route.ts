@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { validateWebhookSignature } from "@/src/lib/wompi";
+import { getWompiTransaction, validateWebhookSignature } from "@/src/lib/wompi";
 import { finalizeCheckout } from "@/src/lib/order-fulfillment";
 
 export async function POST(req: NextRequest) {
@@ -19,20 +19,29 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.event === "transaction.updated") {
-      const txn = body.data?.transaction;
-      if (!txn?.reference) return NextResponse.json({ ok: true });
+      const eventTxn = body.data?.transaction as { id?: unknown } | undefined;
+      if (typeof eventTxn?.id !== "string" || !eventTxn.id) {
+        return NextResponse.json({ ok: true });
+      }
+
+      // Defensa en profundidad: los datos que cuentan vienen de la API de Wompi,
+      // no del cuerpo del evento (la firma solo cubre algunos campos)
+      const txn = await getWompiTransaction(eventTxn.id);
+      if (!txn) {
+        // 5xx para que Wompi reintente más tarde
+        return NextResponse.json({ error: "Transacción no disponible" }, { status: 503 });
+      }
+      if (txn.currency !== "COP") {
+        console.error(`[webhooks/wompi] moneda inesperada ${txn.currency} en ${txn.id}`);
+        return NextResponse.json({ ok: true });
+      }
 
       const {
         reference,
         status,
         id: wompiTransactionId,
         amount_in_cents: amountInCents,
-      } = txn as {
-        reference: string;
-        status: string;
-        id: string;
-        amount_in_cents?: number;
-      };
+      } = txn;
 
       if (status === "APPROVED") {
         await finalizeCheckout(

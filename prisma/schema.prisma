@@ -17,13 +17,34 @@ model Product {
   dcto            Int?
   sortOrder       Int              @default(0)
   estado          String           @default("")
-  hasImage        Boolean          @default(false)
   descripcion     String?
   nombre          String           @default("")
   material        String?
+  // Archivado: oculto en la tienda, conservado para el historial de pedidos
+  archivedAt      DateTime?
   variantes       ProductVariant[]
+  images          ProductImage[]
 
   @@map("products")
+}
+
+// Galería del producto, guardada en Supabase Storage
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  color     String   @default("") // "" = imagen general; si no, el color que muestra
+  url       String // versión grande (máx. 1600 px)
+  thumbUrl  String // miniatura (máx. 600 px)
+  path      String // ruta de la versión grande en el bucket
+  thumbPath String // ruta de la miniatura en el bucket
+  width     Int
+  height    Int
+  sortOrder Int      @default(0) // la de menor sortOrder es la principal
+  createdAt DateTime @default(now())
+
+  @@index([productId, sortOrder])
+  @@map("product_images")
 }
 
 // Un registro por combinación (talla, color). color="" si el producto es de un solo color.
@@ -124,4 +145,14 @@ model CheckoutIntent {
   updatedAt          DateTime  @updatedAt
 
   @@map("checkout_intents")
+}
+
+// Contadores de intentos por ventana (login, códigos de descuento, checkout)
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+  @@map("rate_limits")
 }

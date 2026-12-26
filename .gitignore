@@ -11,3 +11,7 @@ yarn-error.log*
 pnpm-debug.log*
 .DS_Store
 tsconfig.tsbuildinfo
+# Datos locales: dumps de BD e inventario (pueden contener datos de clientes)
+*.dump
+*.sql.gz
+/data/*.xlsx

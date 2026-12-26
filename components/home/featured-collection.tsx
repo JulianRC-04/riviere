@@ -18,33 +18,33 @@ const products: Item[] = [
   {
     name: "Oxford",
     slug: "Oxford",
-    image: "/images/OXFORD.png",
+    image: "/images/OXFORD.jpg",
     description:
       "Un esencial contemporáneo diseñado para acompañar el día a día con elegancia natural.",
   },
   {
     name: "Formal",
     slug: "Traje",
-    image: "/images/formal.png",
+    image: "/images/formal.jpg",
     description: "La expresión más depurada de la sastrería moderna.",
   },
   {
     name: "Cuadros",
     slug: "Cuadros",
-    image: "/images/cuadros.png",
+    image: "/images/cuadros.jpg",
     description: "Un clásico masculino que combina tradición y carácter.",
   },
   {
     name: "Rayas",
     slug: "Rayas",
-    image: "/images/rayas.png",
+    image: "/images/rayas.jpg",
     description:
       "Proporciones precisas que aportan profundidad visual y distinción.",
   },
   {
     name: "Diseños",
     slug: "Diseños",
-    image: "/images/disenos.png",
+    image: "/images/disenos.jpg",
     description:
       "Texturas y patrones sutiles que distinguen cada pieza con personalidad propia.",
   },

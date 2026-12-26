@@ -33,6 +33,7 @@ export type SyncedItem = {
   precioOriginal?: number;
   dcto?: number | null;
   stock?: number;
+  imagen?: string;
 };
 
 const syncKey = (productId: string, talla: string, color?: string) =>
@@ -52,6 +53,7 @@ function applySync(items: CartItem[], synced: SyncedItem[]): CartItem[] {
         precioOriginal: s.precioOriginal ?? item.precioOriginal,
         dcto: s.dcto ?? null,
         stockMax: s.stock,
+        imagen: s.imagen ?? item.imagen,
         cantidad: Math.min(item.cantidad, s.stock),
       },
     ];

@@ -12,7 +12,6 @@ const rootDir = process.cwd();
 const defaultExcelPath = path.join(rootDir, "data", "inventario_actual.xlsx");
 const excelPath = path.resolve(process.argv[2] ?? defaultExcelPath);
 const outputPath = path.join(rootDir, "src", "data", "productos.ts");
-const imagesDir = path.join(rootDir, "public", "images");
 
 type ExcelRow = Record<string, unknown>;
 
@@ -28,9 +27,6 @@ type ImportReport = {
   rows: number;
   imported: number;
   variants: number;
-  withImage: Product[];
-  withoutImage: Product[];
-  imagesWithoutProduct: string[];
 };
 
 const givenchySizeMap: Record<string, string> = {
@@ -109,26 +105,8 @@ function normalizeStyle(value: unknown) {
     .trim();
 }
 
-function normalizeImageLookupKey(value: string) {
-  return normalizeKey(normalizeStyle(value));
-}
-
-function resolveStyleWithImageName(estilo: string) {
-  const matchingImageName = getProductImageNames().find(
-    (imageName) =>
-      normalizeImageLookupKey(imageName) === normalizeImageLookupKey(estilo),
-  );
-  return matchingImageName ?? estilo;
-}
-
-function hasProductImage(estilo: string) {
-  return fs.existsSync(path.join(imagesDir, `${estilo}.png`));
-}
-
 function rowToProduct(row: ExcelRow): Product {
-  const estilo = resolveStyleWithImageName(
-    normalizeStyle(getCell(row, "Estilo")),
-  );
+  const estilo = normalizeStyle(getCell(row, "Estilo"));
   return {
     id: estilo,
     estilo,
@@ -140,7 +118,6 @@ function rowToProduct(row: ExcelRow): Product {
     mangaCorta: toBoolean(getCell(row, "Manga corta")),
     precio: toNumber(getCell(row, "Precio")),
     estado: toText(getCell(row, "Estado")),
-    hasImage: hasProductImage(estilo),
     ubicacion: toText(getCell(row, "Guardada en")),
   };
 }
@@ -169,7 +146,6 @@ function mergeProductsByStyle(products: Product[]) {
       patron: existingProduct.patron || product.patron,
       caracteristicas:
         existingProduct.caracteristicas || product.caracteristicas,
-      hasImage: existingProduct.hasImage || product.hasImage,
       ubicacion: existingProduct.ubicacion || product.ubicacion,
     });
   }
@@ -221,14 +197,6 @@ function rowsToSKUs(rawRows: Product[]): RawSKU[] {
   return Array.from(skuMap.values());
 }
 
-function getProductImageNames() {
-  if (!fs.existsSync(imagesDir)) return [];
-  return fs
-    .readdirSync(imagesDir)
-    .filter((fileName) => path.extname(fileName).toLowerCase() === ".png")
-    .map((fileName) => path.basename(fileName, ".png"));
-}
-
 function buildOutput(products: Product[], skus: RawSKU[]) {
   return `import type { Product } from "@/src/types/product";
 
@@ -244,19 +212,6 @@ function printReport(report: ImportReport) {
   console.log(`Filas leidas: ${report.rows}`);
   console.log(`Productos importados: ${report.imported}`);
   console.log(`Variantes generadas: ${report.variants}`);
-  console.log(`Productos con imagen: ${report.withImage.length}`);
-  console.log(`Productos sin imagen: ${report.withoutImage.length}`);
-  if (report.withoutImage.length > 0) {
-    console.log(
-      `Sin imagen: ${report.withoutImage.map((p) => p.estilo).join(", ")}`,
-    );
-  }
-  console.log(
-    `Imagenes sin producto asociado: ${report.imagesWithoutProduct.length}`,
-  );
-  if (report.imagesWithoutProduct.length > 0) {
-    console.log(report.imagesWithoutProduct.join(", "));
-  }
 }
 
 function main() {
@@ -280,13 +235,8 @@ function main() {
   // SKUs crudos (una fila = una variante con cantidad exacta)
   const skus = rowsToSKUs(rawProducts);
 
-  // Productos agrupados para la info compartida (nombre, precio, imagen, etc.)
+  // Productos agrupados para la info compartida (nombre, precio, etc.)
   const products = mergeProductsByStyle(rawProducts);
-
-  const productStyles = new Set(products.map((p) => p.estilo));
-  const imagesWithoutProduct = getProductImageNames().filter(
-    (imageName) => !productStyles.has(imageName),
-  );
 
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, buildOutput(products, skus), "utf8");
@@ -295,9 +245,6 @@ function main() {
     rows: rows.length,
     imported: products.length,
     variants: skus.length,
-    withImage: products.filter((p) => p.hasImage),
-    withoutImage: products.filter((p) => !p.hasImage),
-    imagesWithoutProduct,
   });
 }
 

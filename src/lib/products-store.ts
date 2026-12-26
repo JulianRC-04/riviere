@@ -8,6 +8,16 @@ export type ProductVariant = {
   ubicacion: string;
 };
 
+// Imagen de la galería (Supabase Storage). La primera es la principal.
+export type ProductImageView = {
+  id: string;
+  color: string; // "" = general
+  url: string;
+  thumbUrl: string;
+  width: number;
+  height: number;
+};
+
 export type ProductOverride = {
   precio?: number;
   dcto?: number | null;
@@ -27,11 +37,12 @@ export type MergedProduct = {
   dcto: number | null;
   sortOrder: number;
   estado: string;
-  hasImage: boolean;
+  archived: boolean;
   descripcion?: string;
   nombre: string;
   material?: string;
   variantes: ProductVariant[];
+  images: ProductImageView[];
   // Campos derivados para compatibilidad con filtros y display
   tallas: string[];   // tallas únicas entre todas las variantes
   colores: string[];  // colores únicos (excluye "")
@@ -48,11 +59,17 @@ type DBProduct = {
   dcto: number | null;
   sortOrder: number;
   estado: string;
-  hasImage: boolean;
+  archivedAt: Date | null;
   descripcion: string | null;
   nombre: string;
   material: string | null;
   variantes: Array<{ id: string; talla: string; color: string; cantidad: number; ubicacion: string }>;
+  images: ProductImageView[];
+};
+
+const IMAGES_INCLUDE = {
+  orderBy: [{ sortOrder: "asc" as const }, { createdAt: "asc" as const }],
+  select: { id: true, color: true, url: true, thumbUrl: true, width: true, height: true },
 };
 
 export const TALLA_ORDER = ["S", "S-M", "M", "M-L", "L", "L-XL", "XL", "XL-XXL", "XXL"];
@@ -84,21 +101,28 @@ function toMerged(p: DBProduct): MergedProduct {
     dcto: p.dcto,
     sortOrder: p.sortOrder,
     estado: p.estado,
-    hasImage: p.hasImage,
+    archived: p.archivedAt !== null,
     descripcion: p.descripcion ?? undefined,
     nombre: p.nombre,
     material: p.material ?? undefined,
     variantes,
+    images: p.images,
     tallas,
     colores,
     cantidad,
   };
 }
 
-export async function getAllProducts(): Promise<MergedProduct[]> {
+type VisibilityOptions = { includeArchived?: boolean };
+
+/** Por defecto solo productos publicados; el admin pasa includeArchived. */
+export async function getAllProducts(
+  { includeArchived = false }: VisibilityOptions = {},
+): Promise<MergedProduct[]> {
   const rows = await prisma.product.findMany({
+    where: includeArchived ? undefined : { archivedAt: null },
     orderBy: [{ sortOrder: "asc" }, { estilo: "asc" }],
-    include: { variantes: true },
+    include: { variantes: true, images: IMAGES_INCLUDE },
   });
   return rows.map(toMerged);
 }
@@ -106,6 +130,7 @@ export async function getAllProducts(): Promise<MergedProduct[]> {
 export async function hasActiveOffers(): Promise<boolean> {
   const count = await prisma.product.count({
     where: {
+      archivedAt: null,
       dcto: {
         not: null,
         gt: 0,
@@ -133,6 +158,7 @@ export async function applyRandomDiscounts(
 }> {
   const eligibleProducts = await prisma.product.findMany({
     where: {
+      archivedAt: null,
       OR: [{ dcto: null }, { dcto: 0 }],
     },
     select: { id: true },
@@ -168,10 +194,14 @@ export async function saveSortOrder(ids: string[]): Promise<void> {
 
 export async function getProductByEstilo(
   estilo: string,
+  { includeArchived = false }: VisibilityOptions = {},
 ): Promise<MergedProduct | null> {
   const row = await prisma.product.findFirst({
-    where: { estilo: { equals: estilo, mode: "insensitive" } },
-    include: { variantes: true },
+    where: {
+      estilo: { equals: estilo, mode: "insensitive" },
+      ...(includeArchived ? {} : { archivedAt: null }),
+    },
+    include: { variantes: true, images: IMAGES_INCLUDE },
   });
   return row ? toMerged(row) : null;
 }

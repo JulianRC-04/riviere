@@ -9,6 +9,7 @@ import {
   validateDiscountCode,
   type DiscountSnapshot,
 } from "@/src/lib/discount-codes";
+import { consumeRateLimit, getClientIp, LIMITS, refundRateLimit } from "@/src/lib/rate-limit";
 import path from "path";
 import fs from "fs";
 
@@ -20,15 +21,28 @@ const COP = new Intl.NumberFormat("es-CO", {
   maximumFractionDigits: 0,
 });
 
-function getDepartamentoNombre(id: string): string {
-  try {
+const MAX_ITEMS = 50;
+const MAX_QTY_PER_ITEM = 20;
+
+type ColombiaEntry = { id: number; departamento: string; ciudades: string[] };
+let colombiaCache: ColombiaEntry[] | null = null;
+
+function loadColombia(): ColombiaEntry[] {
+  if (!colombiaCache) {
     const file = path.join(process.cwd(), "data", "colombia.min.txt");
-    const data = JSON.parse(fs.readFileSync(file, "utf-8")) as Array<{ id: number; departamento: string }>;
-    const found = data.find((d) => String(d.id) === id);
-    return found?.departamento ?? id;
-  } catch {
-    return id;
+    colombiaCache = JSON.parse(fs.readFileSync(file, "utf-8")) as ColombiaEntry[];
   }
+  return colombiaCache;
+}
+
+/** Valida departamento + ciudad contra la lista oficial (el envío depende de esto). */
+function resolveLocation(departamentoId: unknown, ciudad: string) {
+  const dept = loadColombia().find((d) => String(d.id) === String(departamentoId ?? ""));
+  if (!dept || !dept.ciudades.includes(ciudad)) return null;
+  return {
+    departamento: dept.departamento,
+    esBogota: dept.departamento === "Cundinamarca" && ciudad === "Bogotá",
+  };
 }
 
 type CheckoutItem = {
@@ -50,6 +64,19 @@ type CheckoutCustomer = {
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req.headers);
+    const rate = await consumeRateLimit(
+      `checkout:${ip}`,
+      LIMITS.checkoutIp.limit,
+      LIMITS.checkoutIp.windowMs,
+    );
+    if (!rate.ok) {
+      return NextResponse.json(
+        { error: "Demasiados intentos. Espera unos minutos e inténtalo de nuevo." },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } },
+      );
+    }
+
     const body = (await req.json()) as {
       items: CheckoutItem[];
       customer: CheckoutCustomer;
@@ -60,13 +87,28 @@ export async function POST(req: NextRequest) {
     const { items, customer, expectedTotal, discountCode } = body;
 
     if (
-      !items?.length ||
+      !Array.isArray(items) ||
+      items.length === 0 ||
+      items.length > MAX_ITEMS ||
       !customer?.nombre?.trim() ||
       !customer?.email?.trim() ||
       !customer?.ciudad?.trim() ||
       !customer?.direccion?.trim()
     ) {
       return NextResponse.json({ error: "Datos incompletos" }, { status: 400 });
+    }
+
+    const tooLong =
+      typeof customer.nombre !== "string" || customer.nombre.length > 100 ||
+      typeof customer.email !== "string" || customer.email.length > 254 ||
+      typeof customer.ciudad !== "string" || customer.ciudad.length > 100 ||
+      typeof customer.direccion !== "string" || customer.direccion.length > 200 ||
+      (customer.telefono !== undefined &&
+        (typeof customer.telefono !== "string" || customer.telefono.length > 30)) ||
+      (customer.detallesDir !== undefined &&
+        (typeof customer.detallesDir !== "string" || customer.detallesDir.length > 200));
+    if (tooLong) {
+      return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) {
@@ -83,19 +125,40 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const location = resolveLocation(customer.departamentoId, customer.ciudad.trim());
+    if (!location) {
+      return NextResponse.json(
+        { error: "Selecciona un departamento y una ciudad válidos" },
+        { status: 400 },
+      );
+    }
+
+    // Cantidades enteras y la misma variante sumada una sola vez (el stock se valida por total)
+    const merged = new Map<string, CheckoutItem>();
     for (const item of items) {
-      if (!item.productId || !item.talla || item.cantidad < 1) {
+      if (
+        typeof item?.productId !== "string" ||
+        typeof item.talla !== "string" ||
+        (item.color !== undefined && typeof item.color !== "string") ||
+        !Number.isInteger(item.cantidad) ||
+        item.cantidad < 1 ||
+        item.cantidad > MAX_QTY_PER_ITEM
+      ) {
         return NextResponse.json(
           { error: "Item inválido en el pedido" },
           { status: 400 },
         );
       }
+      const key = `${item.productId}|${item.talla}|${item.color ?? ""}`;
+      const prev = merged.get(key);
+      merged.set(key, prev ? { ...prev, cantidad: prev.cantidad + item.cantidad } : { ...item });
     }
+    const lineItems = [...merged.values()];
 
     // Fetch products + variants from DB — backend es la única fuente de precios y stock
-    const productIds = [...new Set(items.map((i) => i.productId))];
+    const productIds = [...new Set(lineItems.map((i) => i.productId))];
     const products = await prisma.product.findMany({
-      where: { id: { in: productIds } },
+      where: { id: { in: productIds }, archivedAt: null },
       include: { variantes: true },
     });
     const productMap = new Map(products.map((p) => [p.id, p]));
@@ -111,11 +174,11 @@ export async function POST(req: NextRequest) {
       cantidad: number;
     }[] = [];
 
-    for (const item of items) {
+    for (const item of lineItems) {
       const product = productMap.get(item.productId);
       if (!product) {
         return NextResponse.json(
-          { error: "Producto no encontrado" },
+          { error: "Un producto de tu carrito ya no está disponible" },
           { status: 400 },
         );
       }
@@ -159,11 +222,24 @@ export async function POST(req: NextRequest) {
 
     // Costo de envío: gratis en Bogotá, $15.000 en el resto del país
     const ciudad = customer.ciudad.trim();
-    const envio = ciudad.toLowerCase().includes("bogot") ? 0 : COSTO_ENVIO;
+    const envio = location.esBogota ? 0 : COSTO_ENVIO;
 
     // Código de descuento: se valida en el servidor y aplica solo al subtotal
     let discount: DiscountSnapshot | undefined;
     if (typeof discountCode === "string" && discountCode.trim()) {
+      // Mismo presupuesto que la vista previa: evita adivinar códigos por aquí
+      const discountKey = `discount:${ip}`;
+      const discountRate = await consumeRateLimit(
+        discountKey,
+        LIMITS.discountIp.limit,
+        LIMITS.discountIp.windowMs,
+      );
+      if (!discountRate.ok) {
+        return NextResponse.json(
+          { error: "Demasiados intentos con códigos. Espera unos minutos." },
+          { status: 429, headers: { "Retry-After": String(discountRate.retryAfterSec) } },
+        );
+      }
       const validation = await validateDiscountCode({
         code: discountCode,
         subtotal,
@@ -175,6 +251,7 @@ export async function POST(req: NextRequest) {
           { status: 400 },
         );
       }
+      await refundRateLimit(discountKey);
       discount = validation.snapshot;
     }
 
@@ -213,7 +290,7 @@ export async function POST(req: NextRequest) {
         telefono: customer.telefono?.trim() ?? "",
         ciudad,
         departamento: customer.departamentoId
-          ? getDepartamentoNombre(customer.departamentoId)
+          ? location.departamento
           : "",
         direccion: customer.detallesDir?.trim()
           ? `${customer.direccion.trim()}, ${customer.detallesDir.trim()}`

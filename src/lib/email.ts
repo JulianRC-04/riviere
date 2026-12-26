@@ -15,6 +15,21 @@ const STORE_PHONE = "+57 301 1258495";
 const RETURNS_URL = "https://riviere-co.com/garantia";
 // ──────────────────────────────────────────────────────────────────────────
 
+// Escapa texto que viene del cliente (nombre, dirección...) antes de meterlo en el HTML
+function esc(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// Para asuntos: texto plano en una sola línea
+function plain(value: unknown, max = 80): string {
+  return String(value ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, max);
+}
+
 const COP = new Intl.NumberFormat("es-CO", {
   style: "currency",
   currency: "COP",
@@ -79,7 +94,7 @@ function addressBlock(order: EmailOrder): string {
     [customerCity, customerDepartment].filter(Boolean).join(", "),
   ]
     .filter(Boolean)
-    .map((l) => `<p style="margin:3px 0 0;font-size:14px;color:#333">${l}</p>`)
+    .map((l) => `<p style="margin:3px 0 0;font-size:14px;color:#333">${esc(l)}</p>`)
     .join("");
   return `
     <div style="margin:0 0 28px;padding:14px 16px;background:#f7f7f7;border-left:3px solid #ddd">
@@ -95,11 +110,11 @@ function itemsTable(order: EmailOrder): string {
       (item) => `
     <tr>
       <td style="padding:10px 14px;border-bottom:1px solid #f0f0f0">
-        <span style="display:block;font-size:14px">${item.nombre || item.estilo}</span>
-        <span style="display:block;font-size:11px;color:#aaa;letter-spacing:.08em;text-transform:uppercase;margin-top:2px">${item.estilo}</span>
+        <span style="display:block;font-size:14px">${esc(item.nombre || item.estilo)}</span>
+        <span style="display:block;font-size:11px;color:#aaa;letter-spacing:.08em;text-transform:uppercase;margin-top:2px">${esc(item.estilo)}</span>
       </td>
       <td style="padding:10px 14px;border-bottom:1px solid #f0f0f0;font-size:14px;color:#555">
-        ${item.talla}${item.color ? ` · ${item.color}` : ""}
+        ${esc(item.talla)}${item.color ? ` · ${esc(item.color)}` : ""}
       </td>
       <td style="padding:10px 14px;border-bottom:1px solid #f0f0f0;font-size:14px;text-align:center">
         ${item.cantidad}
@@ -125,7 +140,7 @@ function itemsTable(order: EmailOrder): string {
   const discountRow =
     discountCode && discountAmount
       ? `<tr>
-          <td colspan="3" style="padding:10px 14px;text-align:right;font-size:12px;color:#2f7a4f">Descuento (${discountCode})</td>
+          <td colspan="3" style="padding:10px 14px;text-align:right;font-size:12px;color:#2f7a4f">Descuento (${esc(discountCode)})</td>
           <td style="padding:10px 14px;text-align:right;font-size:13px;color:#2f7a4f">−${COP.format(discountAmount)}</td>
         </tr>`
       : "";
@@ -156,7 +171,7 @@ function deliveryBlock(order: EmailOrder): string {
   const esBogota = (order.customerCity ?? "").toLowerCase().includes("bogot");
   const highlight = esBogota
     ? "Bogotá: <strong>1 a 3 días hábiles</strong>"
-    : `${order.customerCity ?? "Tu ciudad"}: <strong>3 a 6 días hábiles</strong>`;
+    : `${esc(order.customerCity ?? "Tu ciudad")}: <strong>3 a 6 días hábiles</strong>`;
 
   return `
     <div style="margin:28px 0 0;padding:16px 18px;border:1px solid #ebebeb">
@@ -237,11 +252,11 @@ export async function sendOrderConfirmedEmail(
       Pedido confirmado
     </h1>
     <p style="margin:0 0 32px;font-size:12px;color:#888;letter-spacing:.1em">
-      Ref. ${order.reference}
+      Ref. ${esc(order.reference)}
     </p>
 
     <p style="margin:0 0 28px;font-size:15px;line-height:1.7">
-      Hola ${order.customerName}, tu pago fue recibido exitosamente.
+      Hola ${esc(order.customerName)}, tu pago fue recibido exitosamente.
       Pronto nos pondremos en contacto contigo para coordinar la entrega.
     </p>
 
@@ -265,7 +280,7 @@ export async function sendOrderConfirmedEmail(
     await resend.emails.send({
       from: FROM,
       to: ADMIN_EMAIL,
-      subject: `[Nuevo pedido] ${order.customerName} — Ref. ${order.reference}${order.discountCode ? ` · Código ${order.discountCode}` : ""}`,
+      subject: `[Nuevo pedido] ${plain(order.customerName)} — Ref. ${plain(order.reference)}${order.discountCode ? ` · Código ${plain(order.discountCode)}` : ""}`,
       html,
     });
   }
@@ -279,10 +294,10 @@ export async function sendOrderFailedEmail(order: EmailOrder): Promise<void> {
       Pago no completado
     </h1>
     <p style="margin:0 0 32px;font-size:12px;color:#888;letter-spacing:.1em">
-      Ref. ${order.reference}
+      Ref. ${esc(order.reference)}
     </p>
     <p style="margin:0 0 28px;font-size:15px;line-height:1.7">
-      Hola ${order.customerName}, tu pago no pudo ser procesado.
+      Hola ${esc(order.customerName)}, tu pago no pudo ser procesado.
       Puedes intentarlo de nuevo cuando quieras.
     </p>
     ${addressBlock(order)}

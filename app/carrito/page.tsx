@@ -73,13 +73,16 @@ export default function CarritoPage() {
                 className="grid grid-cols-[72px_1fr_auto] gap-5 py-6"
               >
                 <div className="relative h-24 w-[72px] overflow-hidden bg-riviere-stone">
-                  <Image
-                    src={item.imagen}
-                    alt={item.estilo}
-                    fill
-                    sizes="72px"
-                    className="object-cover"
-                  />
+                  {item.imagen && (
+                    <Image
+                      src={item.imagen}
+                      alt={item.estilo}
+                      fill
+                      unoptimized={item.imagen.startsWith("http")}
+                      sizes="72px"
+                      className="object-cover"
+                    />
+                  )}
                 </div>
 
                 <div className="flex flex-col justify-between">

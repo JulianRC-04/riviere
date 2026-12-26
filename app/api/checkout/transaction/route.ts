@@ -27,6 +27,10 @@ export async function GET(req: NextRequest) {
       { status: 404 },
     );
   }
+  if (txn.currency !== "COP") {
+    console.error(`[checkout/transaction] moneda inesperada ${txn.currency} en ${txn.id}`);
+    return NextResponse.json({ error: "Transacción inválida" }, { status: 400 });
+  }
 
   // 3. Buscar la orden por referencia
   const order = await prisma.order.findUnique({

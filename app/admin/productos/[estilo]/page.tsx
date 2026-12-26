@@ -10,8 +10,14 @@ import {
   TALLA_ORDER,
 } from "@/src/lib/products-store";
 import { generateProductName } from "@/src/lib/product-name";
-import { getProductImage } from "@/src/lib/product-images";
 import { Button } from "@/components/ui/button";
+import { ProductImageManager } from "@/components/admin/product-image-manager";
+import { listProductImages, MAX_IMAGES_PER_PRODUCT } from "@/src/lib/product-gallery";
+import { getDeleteBlocker } from "@/src/lib/product-admin";
+import {
+  ProductColorsEditor,
+  ProductLifecycleActions,
+} from "@/components/admin/product-admin-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -26,16 +32,18 @@ export default async function EditProductPage({
   searchParams,
 }: {
   params: Promise<{ estilo: string }>;
-  searchParams: Promise<{ saved?: string; error?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string; created?: string }>;
 }) {
   const session = await auth();
   if (!session) redirect("/login");
 
   const { estilo } = await params;
-  const { saved, error } = await searchParams;
+  const { saved, error, created } = await searchParams;
 
-  const product = await getProductByEstilo(estilo);
+  const product = await getProductByEstilo(estilo, { includeArchived: true });
   if (!product) notFound();
+  const images = await listProductImages(product.id);
+  const deleteBlocker = product.archived ? await getDeleteBlocker(product.id) : null;
 
   const productEstilo = product.estilo;
   const productColores = product.colores;
@@ -107,6 +115,14 @@ export default async function EditProductPage({
   }
 
   const stockTotal = product.variantes.reduce((s, v) => s + v.cantidad, 0);
+  const stockPorColor: Record<string, number> = {};
+  for (const v of product.variantes) {
+    stockPorColor[v.color] = (stockPorColor[v.color] ?? 0) + v.cantidad;
+  }
+  const missing = [
+    ...(images.length === 0 ? ["imágenes"] : []),
+    ...(stockTotal === 0 ? ["stock"] : []),
+  ];
 
   return (
     <main className="min-h-screen bg-riviere-bone pt-20 text-[#111]">
@@ -125,15 +141,16 @@ export default async function EditProductPage({
         {/* Cabecera del producto */}
         <div className="mb-8 grid gap-6 sm:grid-cols-[96px_1fr]">
           <div className="relative h-32 w-24 overflow-hidden bg-riviere-stone">
-            {product.hasImage && (
+            {images[0] ? (
               <Image
-                src={getProductImage(product.estilo)}
+                src={images[0].thumbUrl}
                 alt={product.estilo}
                 fill
+                unoptimized
                 sizes="96px"
                 className="object-cover"
               />
-            )}
+            ) : null}
           </div>
           <div className="flex flex-col justify-center gap-1.5">
             <p className="text-xs uppercase tracking-[0.28em] text-riviere-smoke">
@@ -152,6 +169,13 @@ export default async function EditProductPage({
         </div>
 
         {/* Banners */}
+        {created && (
+          <div className="mb-6 border-l-2 border-emerald-600 bg-white px-4 py-3">
+            <p className="text-xs uppercase tracking-[0.16em] text-emerald-700">
+              Producto creado (oculto). Sube las imágenes, carga el stock y publícalo.
+            </p>
+          </div>
+        )}
         {saved && (
           <div className="mb-6 border-l-2 border-emerald-600 bg-white px-4 py-3">
             <p className="text-xs uppercase tracking-[0.16em] text-emerald-700">
@@ -164,6 +188,36 @@ export default async function EditProductPage({
             <p className="text-xs uppercase tracking-[0.16em] text-red-600">
               Datos inválidos. Revisa el precio.
             </p>
+          </div>
+        )}
+
+        <div className="mb-6">
+          <ProductLifecycleActions
+            productId={product.id}
+            estilo={product.estilo}
+            archived={product.archived}
+            deleteBlocker={deleteBlocker}
+            missing={missing}
+          />
+        </div>
+
+        <div className="mb-6">
+          <ProductImageManager
+            productId={product.id}
+            estilo={product.estilo}
+            colores={productColores}
+            maxImages={MAX_IMAGES_PER_PRODUCT}
+            initialImages={images}
+          />
+        </div>
+
+        {product.colores.length > 0 && (
+          <div className="mb-6">
+            <ProductColorsEditor
+              productId={product.id}
+              colores={product.colores}
+              stockPorColor={stockPorColor}
+            />
           </div>
         )}
 
@@ -282,16 +336,16 @@ export default async function EditProductPage({
                 product.variantes.map((v) => [`${v.talla}|${v.color}`, v]),
               );
               return (
-                <div className="overflow-hidden rounded-sm border border-riviere-ink/10">
-                  <table className="w-full text-sm">
+                <div className="overflow-x-auto rounded-sm border border-riviere-ink/10">
+                  <table className="w-full min-w-[320px] text-sm">
                     <thead className="bg-riviere-stone/40">
                       <tr className="text-xs uppercase tracking-[0.14em] text-riviere-smoke">
-                        <th className="px-4 py-2.5 text-left">Talla</th>
+                        <th className="px-2 py-2.5 sm:px-4 text-left">Talla</th>
                         {product.colores.length > 0 && (
-                          <th className="px-4 py-2.5 text-left">Color</th>
+                          <th className="px-2 py-2.5 sm:px-4 text-left">Color</th>
                         )}
-                        <th className="px-4 py-2.5 text-left">Ubicación</th>
-                        <th className="px-4 py-2.5 text-right">Stock</th>
+                        <th className="px-2 py-2.5 sm:px-4 text-left">Ubicación</th>
+                        <th className="px-2 py-2.5 sm:px-4 text-right">Stock</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-riviere-ink/8">
@@ -300,31 +354,31 @@ export default async function EditProductPage({
                           const existing = variantMap.get(`${talla}|${color}`);
                           return (
                             <tr key={`${talla}|${color}`} className={existing ? "" : "opacity-40"}>
-                              <td className="px-4 py-2 font-medium tracking-wide">
+                              <td className="px-2 py-2 sm:px-4 font-medium tracking-wide">
                                 {talla}
                               </td>
                               {product.colores.length > 0 && (
-                                <td className="px-4 py-2 text-riviere-smoke">
+                                <td className="px-2 py-2 sm:px-4 text-riviere-smoke">
                                   {color}
                                 </td>
                               )}
-                              <td className="px-4 py-2">
+                              <td className="px-2 py-2 sm:px-4">
                                 <input
                                   name={`ubicacion-${talla}|${color}`}
                                   type="text"
                                   defaultValue={existing?.ubicacion ?? ""}
                                   placeholder="Ej: Caja 3-A"
-                                  className="w-32 border border-riviere-ink/15 bg-transparent px-2 py-1 text-sm outline-none transition-colors focus:border-riviere-ink placeholder:text-riviere-smoke/30"
+                                  className="w-24 border border-riviere-ink/15 bg-transparent px-2 py-1 text-sm sm:w-32 outline-none transition-colors focus:border-riviere-ink placeholder:text-riviere-smoke/30"
                                 />
                               </td>
-                              <td className="px-4 py-2 text-right">
+                              <td className="px-2 py-2 sm:px-4 text-right">
                                 <input
                                   name={`upsert-${talla}|${color}`}
                                   type="number"
                                   min="0"
                                   step="1"
                                   defaultValue={existing?.cantidad ?? 0}
-                                  className="w-20 border border-riviere-ink/15 bg-transparent px-2 py-1 text-right text-sm outline-none transition-colors focus:border-riviere-ink"
+                                  className="w-16 border border-riviere-ink/15 bg-transparent px-2 py-1 text-right sm:w-20 text-sm outline-none transition-colors focus:border-riviere-ink"
                                 />
                               </td>
                             </tr>
@@ -342,7 +396,7 @@ export default async function EditProductPage({
             </p>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <Button
               type="submit"
               size="lg"
