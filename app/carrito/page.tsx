@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Minus, Plus, X } from "lucide-react";
 import { useCart } from "@/src/context/cart-context";
 import { Button } from "@/components/ui/button";
+import { SyncNotice } from "@/components/cart/sync-notice";
 
 const fmt = new Intl.NumberFormat("es-CO", {
   style: "currency",
@@ -45,6 +46,7 @@ export default function CarritoPage() {
   return (
     <main className="min-h-screen bg-white pt-20 text-[#111]">
       <div className="container py-14">
+        <SyncNotice />
         <div className="mb-10 flex items-end justify-between">
           <div>
             <p className="text-xs uppercase tracking-[0.28em] text-riviere-smoke">

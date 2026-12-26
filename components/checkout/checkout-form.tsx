@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useCart } from "@/src/context/cart-context";
 import { Button } from "@/components/ui/button";
+import { SyncNotice } from "@/components/cart/sync-notice";
 
 const COP = new Intl.NumberFormat("es-CO", {
   style: "currency",
@@ -45,7 +46,7 @@ const SELECT_CLS =
 const LABEL_CLS = "text-xs uppercase tracking-[0.18em] text-riviere-smoke";
 
 export function CheckoutForm() {
-  const { items, subtotal } = useCart();
+  const { items, subtotal, syncCart } = useCart();
 
   const [fields, setFields] = useState<Fields>({
     nombre: "",
@@ -72,6 +73,11 @@ export function CheckoutForm() {
       .catch(() => setDepartamentos([]))
       .finally(() => setLoadingDeps(false));
   }, []);
+
+  // Revalida precios y stock al entrar al checkout
+  useEffect(() => {
+    void syncCart();
+  }, [syncCart]);
 
   if (items.length === 0) {
     return (
@@ -145,12 +151,15 @@ export function CheckoutForm() {
             direccion: fields.direccion,
             detallesDir: fields.detallesDireccion,
           },
+          expectedTotal: total,
         }),
       });
 
       const data = (await res.json()) as { wompiUrl?: string; error?: string };
 
       if (!res.ok || !data.wompiUrl) {
+        // Precio o stock desactualizado: refresca el carrito para mostrar el total real
+        if (res.status === 400 || res.status === 409) await syncCart();
         setError(data.error ?? "No se pudo crear la orden");
         setLoading(false);
         return;
@@ -173,6 +182,8 @@ export function CheckoutForm() {
         <h2 className="mb-8 text-xs uppercase tracking-[0.22em] text-riviere-smoke">
           Resumen del pedido
         </h2>
+
+        <SyncNotice />
 
         <div className="divide-y divide-riviere-ink/10 border-y border-riviere-ink/10">
           {items.map((item) => (

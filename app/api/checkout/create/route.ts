@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { generateIntegrityHash } from "@/src/lib/wompi";
 import { saveCheckoutIntent } from "@/src/lib/checkout-intents";
+import { precioConDcto } from "@/src/lib/pricing";
 import path from "path";
 import fs from "fs";
 
@@ -16,11 +17,6 @@ function getDepartamentoNombre(id: string): string {
   } catch {
     return id;
   }
-}
-
-function precioConDcto(precio: number, dcto: number | null): number {
-  if (!dcto) return precio;
-  return Math.round(precio * (1 - dcto / 100));
 }
 
 type CheckoutItem = {
@@ -45,9 +41,10 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as {
       items: CheckoutItem[];
       customer: CheckoutCustomer;
+      expectedTotal?: number;
     };
 
-    const { items, customer } = body;
+    const { items, customer, expectedTotal } = body;
 
     if (
       !items?.length ||
@@ -151,6 +148,18 @@ export async function POST(req: NextRequest) {
     const ciudad = customer.ciudad.trim();
     const envio = ciudad.toLowerCase().includes("bogot") ? 0 : COSTO_ENVIO;
     const total = subtotal + envio;
+
+    // El cliente envía el total que mostró; si los precios cambiaron, no se cobra
+    if (typeof expectedTotal === "number" && expectedTotal !== total) {
+      return NextResponse.json(
+        {
+          error:
+            "Los precios de tu carrito cambiaron. Revisa el nuevo total antes de pagar.",
+          code: "PRICE_CHANGED",
+        },
+        { status: 409 },
+      );
+    }
 
     const reference = `RIVIERE-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
