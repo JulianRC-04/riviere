@@ -10,7 +10,6 @@ export type AdminDiscountCode = {
   code: string;
   type: "PERCENT" | "FIXED";
   value: number;
-  minSubtotal: number;
   maxUses: number | null;
   usedCount: number;
   perEmail: number | null;
@@ -31,7 +30,6 @@ type FormState = {
   code: string;
   type: "PERCENT" | "FIXED";
   value: string;
-  minSubtotal: string;
   maxUses: string;
   perEmail: string;
   startsAt: string;
@@ -43,7 +41,6 @@ const EMPTY_FORM: FormState = {
   code: "",
   type: "PERCENT",
   value: "",
-  minSubtotal: "",
   maxUses: "",
   perEmail: "",
   startsAt: "",
@@ -136,7 +133,6 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
       code: c.code,
       type: c.type,
       value: String(c.value),
-      minSubtotal: c.minSubtotal ? String(c.minSubtotal) : "",
       maxUses: c.maxUses !== null ? String(c.maxUses) : "",
       perEmail: c.perEmail !== null ? String(c.perEmail) : "",
       startsAt: toLocalInput(c.startsAt),
@@ -163,7 +159,6 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
     setFormError(null);
 
     const body: Record<string, unknown> = {
-      minSubtotal: form.minSubtotal,
       maxUses: form.maxUses,
       perEmail: form.perEmail,
       startsAt: fromLocalInput(form.startsAt),
@@ -265,8 +260,9 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
           </h2>
 
           <p className="mb-6 text-[11px] tracking-[0.06em] text-riviere-smoke">
-            Los códigos nunca aplican a productos que ya están en oferta: el descuento y la
-            compra mínima solo cuentan los productos sin descuento propio.
+            Los códigos aplican desde una prenda, sin compra mínima, y nunca a productos que
+            ya están en oferta. El límite por cliente cuenta el correo y la dirección de
+            entrega: basta con que coincida uno de los dos.
           </p>
 
           {locked && (
@@ -334,19 +330,7 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
               </label>
             </div>
 
-            <label className="flex flex-col gap-2">
-              <span className={LABEL_CLS}>Compra mínima (COP, sin contar ofertas)</span>
-              <input
-                type="number"
-                value={form.minSubtotal}
-                onChange={(e) => set("minSubtotal", e.target.value)}
-                min={0}
-                step={1}
-                className={INPUT_CLS}
-              />
-            </label>
-
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:col-span-2">
               <label className="flex flex-col gap-2">
                 <span className={LABEL_CLS}>Usos totales</span>
                 <input
@@ -360,7 +344,7 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
                 />
               </label>
               <label className="flex flex-col gap-2">
-                <span className={LABEL_CLS}>Usos por cliente</span>
+                <span className={LABEL_CLS}>Usos por cliente (correo o dirección)</span>
                 <input
                   type="number"
                   value={form.perEmail}
@@ -488,7 +472,7 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
                   <dd className="mt-0.5 tabular-nums">
                     {c.usedCount}
                     {c.maxUses !== null ? ` / ${c.maxUses}` : " (ilimitado)"}
-                    {c.perEmail !== null && ` · ${c.perEmail} por cliente`}
+                    {c.perEmail !== null && ` · ${c.perEmail} por cliente (correo o dirección)`}
                   </dd>
                 </div>
                 <div>
@@ -522,12 +506,6 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
                   </dd>
                 </div>
                 <div>
-                  <dt className="uppercase tracking-[0.14em] text-riviere-smoke">Compra mínima</dt>
-                  <dd className="mt-0.5 tabular-nums">
-                    {c.minSubtotal ? COP.format(c.minSubtotal) : "Sin mínimo"}
-                  </dd>
-                </div>
-                <div className="sm:col-span-2">
                   <dt className="uppercase tracking-[0.14em] text-riviere-smoke">Vigencia</dt>
                   <dd className="mt-0.5">
                     {c.startsAt ? DATE_FMT.format(new Date(c.startsAt)) : "Desde ya"}

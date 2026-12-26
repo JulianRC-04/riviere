@@ -22,9 +22,8 @@ export type CodeRejection =
   | "NOT_STARTED"
   | "EXPIRED"
   | "EXHAUSTED"
-  | "MIN_SUBTOTAL"
   | "NO_ELIGIBLE_ITEMS"
-  | "PER_EMAIL_LIMIT";
+  | "PER_CUSTOMER_LIMIT";
 
 export type CodeStatus = "ACTIVE" | "INACTIVE" | "SCHEDULED" | "EXPIRED" | "EXHAUSTED";
 
@@ -35,9 +34,8 @@ export const REJECTION_DETAIL: Record<CodeRejection, string> = {
   NOT_STARTED: "El código aún no está vigente",
   EXPIRED: "El código expiró",
   EXHAUSTED: "El código alcanzó su límite de usos",
-  MIN_SUBTOTAL: "La compra no alcanza el mínimo del código",
   NO_ELIGIBLE_ITEMS: "El carrito solo tiene productos en oferta; los códigos no aplican a ofertas",
-  PER_EMAIL_LIMIT: "El cliente ya usó este código el máximo de veces",
+  PER_CUSTOMER_LIMIT: "Ese correo o esa dirección ya usaron este código el máximo de veces",
 };
 
 export function normalizeCode(raw: unknown): string {
@@ -46,6 +44,42 @@ export function normalizeCode(raw: unknown): string {
 
 export function normalizeEmail(raw: unknown): string {
   return String(raw ?? "").trim().toLowerCase();
+}
+
+// Abreviaturas comunes de direcciones colombianas → forma canónica
+const ADDRESS_ALIASES: Array<[RegExp, string]> = [
+  [/\b(avenida carrera|av carrera|av cra|ak)\b/g, "ak"],
+  [/\b(avenida calle|av calle|av cll|ac)\b/g, "ac"],
+  [/\b(calle|cll|clle|cl)\b/g, "cl"],
+  [/\b(carrera|carera|cra|kra|kr|cr)\b/g, "kr"],
+  [/\b(avenida|av)\b/g, "av"],
+  [/\b(transversal|trans|tv|tr)\b/g, "tv"],
+  [/\b(diagonal|diag|dg)\b/g, "dg"],
+  [/\b(autopista|aut)\b/g, "au"],
+];
+// Palabras que no cambian la vivienda ("No.", "#", "apto"...): se quitan
+const ADDRESS_NOISE =
+  /\b(no|nro|numero|num|n|apto|apartamento|apt|ap|casa|cs|torre|to|interior|int|bloque|bl|edificio|ed|piso|conjunto|barrio|br)\b/g;
+
+/**
+ * Clave de una dirección para contar usos por vivienda: "Calle 100 # 10-20, Apto 301"
+ * y "cll 100 No. 10 - 20 apartamento 301" dan la misma clave.
+ */
+export function normalizeAddressKey(direccion: unknown, ciudad: unknown): string {
+  const clean = (v: unknown) =>
+    String(v ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  let addr = clean(direccion).replace(/[^a-z0-9]+/g, " ");
+  for (const [re, canon] of ADDRESS_ALIASES) addr = addr.replace(re, canon);
+  addr = addr
+    .replace(ADDRESS_NOISE, " ")
+    .replace(/(\d+)\s+([a-z])\b/g, "$1$2") // "100 a" = "100a"
+    .replace(/\s+/g, " ")
+    .trim();
+  const city = clean(ciudad).replace(/[^a-z0-9]+/g, " ").trim();
+  return addr ? `${city}|${addr}` : "";
 }
 
 export function isValidCodeFormat(code: string): boolean {
@@ -122,6 +156,8 @@ export async function validateDiscountCode(params: {
   subtotal: number;
   saleSubtotal?: number;
   email?: unknown;
+  /** Dirección completa y ciudad de entrega (se conocen al crear el checkout) */
+  address?: { direccion: unknown; ciudad: unknown };
 }): Promise<ValidateResult> {
   const code = normalizeCode(params.code);
   if (!isValidCodeFormat(code)) return { ok: false, reason: "NOT_FOUND" };
@@ -132,24 +168,27 @@ export async function validateDiscountCode(params: {
   const rejection = statusRejection(getCodeStatus(record));
   if (rejection) return { ok: false, reason: rejection };
 
-  // La compra mínima se mide sobre los productos a los que aplica el código
+  // Sin compra mínima: aplica desde una prenda, pero nunca a productos en oferta
   const base = discountBase(params.subtotal, params.saleSubtotal ?? 0);
   if (base <= 0) return { ok: false, reason: "NO_ELIGIBLE_ITEMS" };
-  if (base < record.minSubtotal) {
-    return { ok: false, reason: "MIN_SUBTOTAL" };
-  }
 
+  // Límite por cliente: cuenta un uso si coincide el correo O la dirección de entrega
   const email = normalizeEmail(params.email);
-  if (email && record.perEmail !== null) {
+  const addressKey = params.address
+    ? normalizeAddressKey(params.address.direccion, params.address.ciudad)
+    : "";
+  if (record.perEmail !== null && (email || addressKey)) {
     // Las órdenes solo existen tras un pago confirmado; las canceladas siguen contando
-    const used = await prisma.order.count({
-      where: {
-        discountCode: record.code,
-        customerEmail: email,
-        status: { not: "FAILED" },
-      },
+    const previous = await prisma.order.findMany({
+      where: { discountCode: record.code, status: { not: "FAILED" } },
+      select: { customerEmail: true, customerAddress: true, customerCity: true },
     });
-    if (used >= record.perEmail) return { ok: false, reason: "PER_EMAIL_LIMIT" };
+    const used = previous.filter(
+      (o) =>
+        (email && normalizeEmail(o.customerEmail) === email) ||
+        (addressKey && normalizeAddressKey(o.customerAddress, o.customerCity) === addressKey),
+    ).length;
+    if (used >= record.perEmail) return { ok: false, reason: "PER_CUSTOMER_LIMIT" };
   }
 
   return {
@@ -169,7 +208,6 @@ export type DiscountCodeFields = {
   code: string;
   type: DiscountType;
   value: number;
-  minSubtotal: number;
   maxUses: number | null;
   perEmail: number | null;
   startsAt: Date | null;
@@ -224,14 +262,6 @@ export function parseDiscountCodeInput(body: unknown): ParseResult {
       return { ok: false, error: "El valor del descuento debe ser un entero mayor a 0" };
     }
     data.value = n;
-  }
-
-  if (b.minSubtotal !== undefined) {
-    const n = b.minSubtotal === "" || b.minSubtotal === null ? 0 : Number(b.minSubtotal);
-    if (!Number.isInteger(n) || n < 0) {
-      return { ok: false, error: "La compra mínima debe ser un entero mayor o igual a 0" };
-    }
-    data.minSubtotal = n;
   }
 
   const maxUses = parseOptionalPositiveInt(b.maxUses);

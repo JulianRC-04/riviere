@@ -70,7 +70,6 @@ export default async function AdminCodigosPage() {
       code: c.code,
       type: c.type,
       value: c.value,
-      minSubtotal: c.minSubtotal,
       maxUses: c.maxUses,
       usedCount: c.usedCount,
       perEmail: c.perEmail,

@@ -117,8 +117,10 @@ export default function CodigosDescuentoPage() {
                   usarlo; cuando se agotan, deja de funcionar para todos.
                 </>,
                 <>
-                  <B>Usos por cliente:</B> un número limitado de usos por correo
-                  electrónico.
+                  <B>Usos por cliente:</B> un número limitado de usos por
+                  persona. Contamos tanto el <B>correo electrónico</B> como la{" "}
+                  <B>dirección de entrega</B>: si cualquiera de los dos ya usó
+                  el código, no se vuelve a aplicar.
                 </>,
               ]}
             />
@@ -136,6 +138,10 @@ export default function CodigosDescuentoPage() {
                   pago. Si en ese momento ya no aplica (por ejemplo, venció o se
                   agotó), te lo indicamos y podrás pagar el nuevo total o
                   quitarlo; nunca cobramos un valor distinto al que confirmas.
+                </>,
+                <>
+                  El límite por cliente se verifica al iniciar el pago, cuando
+                  ya conocemos tu correo y tu dirección de entrega.
                 </>,
                 <>
                   El uso se cuenta solo cuando el pago es <B>aprobado</B>. Un
@@ -182,8 +188,8 @@ export default function CodigosDescuentoPage() {
                   </>,
                   <>
                     se hayan obtenido o usado de forma fraudulenta, automatizada
-                    o contraria a sus condiciones (por ejemplo, varias cuentas o
-                    correos para superar el límite por cliente);
+                    o contraria a sus condiciones (por ejemplo, varios correos o
+                    direcciones para superar el límite por cliente);
                   </>,
                   <>
                     se hayan compartido públicamente cuando eran personales o

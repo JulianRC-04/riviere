@@ -224,6 +224,9 @@ export async function POST(req: NextRequest) {
 
     // Costo de envío: gratis en Bogotá, $15.000 en el resto del país
     const ciudad = customer.ciudad.trim();
+    const direccionCompleta = customer.detallesDir?.trim()
+      ? `${customer.direccion.trim()}, ${customer.detallesDir.trim()}`
+      : customer.direccion.trim();
     const envio = location.esBogota ? 0 : COSTO_ENVIO;
 
     // Código de descuento: se valida en el servidor y aplica solo al subtotal
@@ -247,6 +250,7 @@ export async function POST(req: NextRequest) {
         subtotal,
         saleSubtotal,
         email: customer.email,
+        address: { direccion: direccionCompleta, ciudad },
       });
       if (!validation.ok) {
         return NextResponse.json(
@@ -295,9 +299,7 @@ export async function POST(req: NextRequest) {
         departamento: customer.departamentoId
           ? location.departamento
           : "",
-        direccion: customer.detallesDir?.trim()
-          ? `${customer.direccion.trim()}, ${customer.detallesDir.trim()}`
-          : customer.direccion.trim(),
+        direccion: direccionCompleta,
       },
       total,
       envio,
