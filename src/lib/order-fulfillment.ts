@@ -117,7 +117,10 @@ export async function finalizeCheckout(
       where: { reference },
       select: { id: true },
     });
-    return existing ? "already_processed" : "not_found";
+    // Reintenta si una ejecución previa creó la orden pero no alcanzó a confirmarla
+    return existing
+      ? fulfillOrder(reference, "PAID", wompiTransactionId)
+      : "not_found";
   }
 
   const payload = intent.payload as {
@@ -143,12 +146,13 @@ export async function finalizeCheckout(
   };
 
   const orderExists = await prisma.order.findUnique({ where: { reference } });
-  if (orderExists) return "already_processed";
+  if (orderExists) return fulfillOrder(reference, "PAID", wompiTransactionId);
 
+  // Se crea pendiente y fulfillOrder la marca PAID, descuenta stock y envía el correo
   await prisma.order.create({
     data: {
       reference,
-      status: "PAID",
+      status: "PENDING_PAYMENT",
       total: payload.total,
       envio: payload.envio,
       customerName: payload.customer.nombre,
@@ -164,5 +168,5 @@ export async function finalizeCheckout(
     },
   });
 
-  return "updated";
+  return fulfillOrder(reference, "PAID", wompiTransactionId);
 }

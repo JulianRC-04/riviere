@@ -19,10 +19,15 @@ export async function PATCH(
       return NextResponse.json({ error: "Acción inválida" }, { status: 400 });
     }
 
-    const status = body.action === "deliver" ? "PAID" : "CANCELLED";
+    const status = body.action === "deliver" ? "DELIVERED" : "CANCELLED";
+    // Solo se entregan pedidos pagados; se cancelan pagados o pendientes
+    const from =
+      body.action === "deliver"
+        ? ["PAID" as const]
+        : ["PAID" as const, "PENDING_PAYMENT" as const];
 
     const result = await prisma.order.updateMany({
-      where: { id, status: "PENDING_PAYMENT" },
+      where: { id, status: { in: from } },
       data: { status },
     });
 

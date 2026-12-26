@@ -50,7 +50,7 @@ export function AboutRiviere() {
             <p className="mt-4">
               WhatsApp: +57 301 125 8495
               <br />
-              Instagram: @Riviere_co
+              Instagram: @riviere_co_
               <br />
               Correo: riviere.co14@gmail.com
             </p>

@@ -43,6 +43,7 @@ model ProductVariant {
 enum OrderStatus {
   PENDING_PAYMENT
   PAID
+  DELIVERED
   FAILED
   CANCELLED
 }
