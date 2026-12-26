@@ -16,7 +16,6 @@ export const productos: Product[] = [
     "mangaCorta": true,
     "precio": 349000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -35,7 +34,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 379000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D / D-A"
   },
   {
@@ -58,7 +56,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 379000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "C"
   },
   {
@@ -79,7 +76,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 399000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "A"
   },
   {
@@ -97,7 +93,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 399000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D-A"
   },
   {
@@ -122,7 +117,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 459000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "G"
   },
   {
@@ -140,7 +134,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 379000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -158,7 +151,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 299000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -180,7 +172,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 499000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "I"
   },
   {
@@ -200,7 +191,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 459000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "F"
   },
   {
@@ -218,7 +208,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 459000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "?"
   },
   {
@@ -236,7 +225,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 459000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D-B"
   },
   {
@@ -254,7 +242,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 399000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -275,7 +262,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 459000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "I"
   },
   {
@@ -300,7 +286,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 459000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "H / CAPCOM"
   },
   {
@@ -318,7 +303,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 379000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -336,7 +320,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 459000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D-C"
   },
   {
@@ -354,7 +337,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 379000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -372,7 +354,6 @@ export const productos: Product[] = [
     "mangaCorta": true,
     "precio": 269000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -392,7 +373,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 299000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D"
   },
   {
@@ -410,7 +390,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 499000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D-B"
   },
   {
@@ -428,7 +407,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 379000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -446,7 +424,6 @@ export const productos: Product[] = [
     "mangaCorta": true,
     "precio": 349000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -464,7 +441,6 @@ export const productos: Product[] = [
     "mangaCorta": true,
     "precio": 299000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D-A"
   },
   {
@@ -484,7 +460,6 @@ export const productos: Product[] = [
     "mangaCorta": true,
     "precio": 479000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "E / D-B"
   },
   {
@@ -504,7 +479,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 499000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D-B"
   },
   {
@@ -522,7 +496,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 379000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -543,7 +516,6 @@ export const productos: Product[] = [
     "mangaCorta": true,
     "precio": 479000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "F / D-B"
   },
   {
@@ -562,7 +534,6 @@ export const productos: Product[] = [
     "mangaCorta": true,
     "precio": 299000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "A"
   },
   {
@@ -580,7 +551,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 399000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -604,7 +574,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 399000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "B"
   },
   {
@@ -623,7 +592,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 399000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "B"
   },
   {
@@ -641,7 +609,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 499000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D-B"
   },
   {
@@ -661,7 +628,6 @@ export const productos: Product[] = [
     "mangaCorta": true,
     "precio": 299000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "A / D-A"
   },
   {
@@ -679,7 +645,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 379000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -697,7 +662,6 @@ export const productos: Product[] = [
     "mangaCorta": true,
     "precio": 299000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -720,7 +684,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 399000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "B"
   },
   {
@@ -739,7 +702,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 399000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "C"
   },
   {
@@ -757,7 +719,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 399000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D-B"
   },
   {
@@ -775,7 +736,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 399000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -793,7 +753,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 399000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -813,7 +772,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 499000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D-B"
   },
   {
@@ -834,7 +792,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 499000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D"
   },
   {
@@ -853,7 +810,6 @@ export const productos: Product[] = [
     "mangaCorta": true,
     "precio": 299000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "A"
   },
   {
@@ -871,7 +827,6 @@ export const productos: Product[] = [
     "mangaCorta": true,
     "precio": 299000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "A / D-A"
   },
   {
@@ -889,7 +844,6 @@ export const productos: Product[] = [
     "mangaCorta": true,
     "precio": 299000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D-C"
   },
   {
@@ -912,7 +866,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 499000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D / D-B"
   },
   {
@@ -930,7 +883,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 399000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -949,7 +901,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 499000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D-C"
   },
   {
@@ -967,7 +918,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 379000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D-C"
   },
   {
@@ -985,7 +935,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 399000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -1003,7 +952,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 379000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D-A"
   },
   {
@@ -1022,7 +970,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 379000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "D-A"
   },
   {
@@ -1040,7 +987,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 379000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "J"
   },
   {
@@ -1063,7 +1009,6 @@ export const productos: Product[] = [
     "mangaCorta": false,
     "precio": 459000,
     "estado": "",
-    "hasImage": true,
     "ubicacion": "F"
   }
 ];

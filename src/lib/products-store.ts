@@ -37,7 +37,6 @@ export type MergedProduct = {
   dcto: number | null;
   sortOrder: number;
   estado: string;
-  hasImage: boolean;
   archived: boolean;
   descripcion?: string;
   nombre: string;
@@ -60,7 +59,6 @@ type DBProduct = {
   dcto: number | null;
   sortOrder: number;
   estado: string;
-  hasImage: boolean;
   archivedAt: Date | null;
   descripcion: string | null;
   nombre: string;
@@ -103,7 +101,6 @@ function toMerged(p: DBProduct): MergedProduct {
     dcto: p.dcto,
     sortOrder: p.sortOrder,
     estado: p.estado,
-    hasImage: p.hasImage,
     archived: p.archivedAt !== null,
     descripcion: p.descripcion ?? undefined,
     nombre: p.nombre,

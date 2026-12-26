@@ -17,7 +17,6 @@ model Product {
   dcto            Int?
   sortOrder       Int              @default(0)
   estado          String           @default("")
-  hasImage        Boolean          @default(false)
   descripcion     String?
   nombre          String           @default("")
   material        String?

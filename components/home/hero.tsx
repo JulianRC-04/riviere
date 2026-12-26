@@ -14,7 +14,7 @@ type HeroSlide = {
 
 const SLIDES: HeroSlide[] = [
   { src: "/images/riviere1.jpeg", alt: "Camisas Givenchy curadas por RIVIERE" },
-  //{ src: "/images/diadelpadre.png", srcMobile: "/images/diadelpadre_vertical.png", alt: "Día del Padre — RIVIERE" },
+  //{ src: "/images/diadelpadre.jpg", srcMobile: "/images/diadelpadre_vertical.jpg", alt: "Día del Padre — RIVIERE" },
 ];
 
 const MotionLink = motion(Link);

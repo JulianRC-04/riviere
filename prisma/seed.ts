@@ -37,7 +37,6 @@ async function main() {
         mangaCorta: p.mangaCorta,
         precio: p.precio,
         estado: p.estado,
-        hasImage: p.hasImage,
         nombre,
       },
     });
