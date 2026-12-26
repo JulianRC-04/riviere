@@ -1,0 +1,74 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/src/lib/prisma";
+import { precioConDcto } from "@/src/lib/pricing";
+import {
+  PUBLIC_INVALID_CODE_MESSAGE,
+  validateDiscountCode,
+} from "@/src/lib/discount-codes";
+
+export const dynamic = "force-dynamic";
+
+type PreviewItem = {
+  productId: string;
+  talla: string;
+  color?: string;
+  cantidad: number;
+};
+
+function invalid() {
+  return NextResponse.json(
+    { error: PUBLIC_INVALID_CODE_MESSAGE, code: "INVALID_DISCOUNT" },
+    { status: 400 },
+  );
+}
+
+// Vista previa del descuento. El cobro real se recalcula en /api/checkout/create.
+export async function POST(req: NextRequest) {
+  try {
+    const body = (await req.json()) as {
+      code?: string;
+      items?: PreviewItem[];
+      email?: string;
+    };
+
+    const items = Array.isArray(body?.items) ? body.items.slice(0, 100) : [];
+    if (typeof body?.code !== "string" || items.length === 0) return invalid();
+
+    // Subtotal con precios de la BD (ya con descuento de producto)
+    const productIds = [...new Set(items.map((i) => String(i.productId)))];
+    const products = await prisma.product.findMany({
+      where: { id: { in: productIds } },
+      include: { variantes: true },
+    });
+    const productMap = new Map(products.map((p) => [p.id, p]));
+
+    let subtotal = 0;
+    for (const item of items) {
+      const cantidad = Number(item.cantidad);
+      const product = productMap.get(item.productId);
+      const existe = product?.variantes.some(
+        (v) => v.talla === item.talla && v.color === (item.color ?? ""),
+      );
+      if (!product || !existe || !Number.isInteger(cantidad) || cantidad < 1) {
+        return invalid();
+      }
+      subtotal += precioConDcto(product.precio, product.dcto) * cantidad;
+    }
+
+    const validation = await validateDiscountCode({
+      code: body.code,
+      subtotal,
+      email: body.email,
+    });
+    if (!validation.ok) return invalid();
+
+    const { code, type, value, amount } = validation.snapshot;
+    return NextResponse.json({ code, type, value, amount, subtotal });
+  } catch (err) {
+    console.error("[checkout/discount]", err);
+    return NextResponse.json(
+      { error: "Error interno del servidor" },
+      { status: 500 },
+    );
+  }
+}

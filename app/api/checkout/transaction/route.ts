@@ -44,7 +44,19 @@ export async function GET(req: NextRequest) {
     };
 
     if (txn.status === "APPROVED") {
-      await finalizeCheckout(txn.reference, "PAID", wompiId);
+      const result = await finalizeCheckout(
+        txn.reference,
+        "PAID",
+        wompiId,
+        txn.amount_in_cents,
+      );
+      if (result === "amount_mismatch") {
+        return NextResponse.json({
+          reference: txn.reference,
+          status: "PENDING_PAYMENT",
+          total: payload.total ?? 0,
+        });
+      }
       return NextResponse.json({
         reference: txn.reference,
         status: "PAID",
@@ -84,7 +96,13 @@ export async function GET(req: NextRequest) {
           : null;
 
     if (newStatus) {
-      await finalizeCheckout(txn.reference, newStatus, wompiId);
+      const result = await finalizeCheckout(
+        txn.reference,
+        newStatus,
+        wompiId,
+        txn.amount_in_cents,
+      );
+      if (result === "amount_mismatch") return NextResponse.json(order);
       return NextResponse.json({
         reference: order.reference,
         status: newStatus,

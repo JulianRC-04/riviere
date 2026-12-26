@@ -84,6 +84,13 @@ export default async function AdminPage() {
             >
               <Link href="/admin/orden">Orden del catálogo →</Link>
             </Button>
+            <Button
+              asChild
+              variant="outline"
+              className="border-riviere-ink/30 text-riviere-ink hover:bg-riviere-ink hover:text-white"
+            >
+              <Link href="/admin/codigos">Códigos de descuento →</Link>
+            </Button>
           </div>
         </div>
 
