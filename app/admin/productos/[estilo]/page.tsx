@@ -12,6 +12,8 @@ import {
 import { generateProductName } from "@/src/lib/product-name";
 import { getProductImage } from "@/src/lib/product-images";
 import { Button } from "@/components/ui/button";
+import { ProductImageManager } from "@/components/admin/product-image-manager";
+import { listProductImages, MAX_IMAGES_PER_PRODUCT } from "@/src/lib/product-gallery";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,7 @@ export default async function EditProductPage({
 
   const product = await getProductByEstilo(estilo);
   if (!product) notFound();
+  const images = await listProductImages(product.id);
 
   const productEstilo = product.estilo;
   const productColores = product.colores;
@@ -125,7 +128,16 @@ export default async function EditProductPage({
         {/* Cabecera del producto */}
         <div className="mb-8 grid gap-6 sm:grid-cols-[96px_1fr]">
           <div className="relative h-32 w-24 overflow-hidden bg-riviere-stone">
-            {product.hasImage && (
+            {images[0] ? (
+              <Image
+                src={images[0].thumbUrl}
+                alt={product.estilo}
+                fill
+                unoptimized
+                sizes="96px"
+                className="object-cover"
+              />
+            ) : product.hasImage && (
               <Image
                 src={getProductImage(product.estilo)}
                 alt={product.estilo}
@@ -166,6 +178,16 @@ export default async function EditProductPage({
             </p>
           </div>
         )}
+
+        <div className="mb-6">
+          <ProductImageManager
+            productId={product.id}
+            estilo={product.estilo}
+            colores={productColores}
+            maxImages={MAX_IMAGES_PER_PRODUCT}
+            initialImages={images}
+          />
+        </div>
 
         <form action={handleSave} className="space-y-6">
           <input type="hidden" name="_colores" value={productColores.join(",")} />
