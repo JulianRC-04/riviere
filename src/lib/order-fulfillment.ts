@@ -64,6 +64,8 @@ export async function fulfillOrder(
         total: order.total,
         envio: order.envio,
         items: order.items,
+        discountCode: order.discountCode,
+        discountAmount: order.discountAmount,
         createdAt: order.createdAt,
       });
     } catch (err) {
@@ -94,6 +96,8 @@ export async function fulfillOrder(
       total: order.total,
       envio: order.envio,
       items: order.items,
+      discountCode: order.discountCode,
+      discountAmount: order.discountAmount,
     });
   } catch (err) {
     console.error("[fulfillOrder] email (failed) failed:", err);

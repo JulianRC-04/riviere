@@ -203,6 +203,23 @@ export default async function AdminPedidosPage() {
                       })}
                     </tbody>
                     <tfoot className="border-t border-riviere-ink/10">
+                      {order.discountCode && order.discountAmount > 0 && (
+                        <tr>
+                          <td
+                            colSpan={5}
+                            className="px-6 py-2 text-right text-[10px] uppercase tracking-[0.12em] text-emerald-700"
+                          >
+                            Descuento ({order.discountCode}
+                            {order.discountType === "PERCENT"
+                              ? ` · ${order.discountValue}%`
+                              : ""}
+                            )
+                          </td>
+                          <td className="px-6 py-2 text-right text-xs text-emerald-700">
+                            −{COP.format(order.discountAmount)}
+                          </td>
+                        </tr>
+                      )}
                       {order.envio > 0 && (
                         <tr>
                           <td

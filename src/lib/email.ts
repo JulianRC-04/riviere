@@ -50,6 +50,8 @@ export type EmailOrder = {
   envio: number;
   items: EmailOrderItem[];
   createdAt?: Date;
+  discountCode?: string | null;
+  discountAmount?: number;
 };
 
 // ── Bloques de contenido ──────────────────────────────────────────────────
@@ -87,7 +89,7 @@ function addressBlock(order: EmailOrder): string {
 }
 
 function itemsTable(order: EmailOrder): string {
-  const { items, envio, total } = order;
+  const { items, envio, total, discountCode, discountAmount } = order;
   const rows = items
     .map(
       (item) => `
@@ -120,6 +122,14 @@ function itemsTable(order: EmailOrder): string {
           <td style="padding:10px 14px;text-align:right;font-size:13px;color:#888">Gratis</td>
         </tr>`;
 
+  const discountRow =
+    discountCode && discountAmount
+      ? `<tr>
+          <td colspan="3" style="padding:10px 14px;text-align:right;font-size:12px;color:#2f7a4f">Descuento (${discountCode})</td>
+          <td style="padding:10px 14px;text-align:right;font-size:13px;color:#2f7a4f">−${COP.format(discountAmount)}</td>
+        </tr>`
+      : "";
+
   return `
     <table style="width:100%;border-collapse:collapse">
       <thead>
@@ -132,6 +142,7 @@ function itemsTable(order: EmailOrder): string {
       </thead>
       <tbody>${rows}</tbody>
       <tfoot>
+        ${discountRow}
         ${envioRow}
         <tr>
           <td colspan="3" style="padding:12px 14px;text-align:right;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#888;border-top:1px solid #f0f0f0">Total</td>
@@ -254,7 +265,7 @@ export async function sendOrderConfirmedEmail(
     await resend.emails.send({
       from: FROM,
       to: ADMIN_EMAIL,
-      subject: `[Nuevo pedido] ${order.customerName} — Ref. ${order.reference}`,
+      subject: `[Nuevo pedido] ${order.customerName} — Ref. ${order.reference}${order.discountCode ? ` · Código ${order.discountCode}` : ""}`,
       html,
     });
   }
