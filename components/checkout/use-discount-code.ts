@@ -8,6 +8,8 @@ export type AppliedDiscount = {
   type: "PERCENT" | "FIXED";
   value: number;
   amount: number;
+  /** El código no se aplicó a los productos en oferta del carrito */
+  excludesSaleItems?: boolean;
 };
 
 const STORAGE_KEY = "riviere_discount_code";
@@ -89,6 +91,7 @@ export function useDiscountCode(items: CartItem[]) {
           type: data.type ?? "PERCENT",
           value: data.value ?? 0,
           amount: data.amount,
+          excludesSaleItems: data.excludesSaleItems === true,
         });
         writeStored(data.code);
         setInput("");

@@ -47,6 +47,7 @@ const INFO_LINKS = [
   { label: "Envíos", href: "/envios" },
   { label: "Política de Cambios", href: "/cambios" },
   { label: "Garantía", href: "/garantia" },
+  { label: "Códigos de descuento", href: "/codigos-de-descuento" },
   { label: "Guía de Tallas", href: "/guia-de-tallas" },
   { label: "Política de privacidad", href: "/privacidad" },
   { label: "Datos personales", href: "/datos-personales" },

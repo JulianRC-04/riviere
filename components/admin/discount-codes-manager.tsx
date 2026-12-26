@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
 export type AdminDiscountCode = {
@@ -9,7 +10,6 @@ export type AdminDiscountCode = {
   code: string;
   type: "PERCENT" | "FIXED";
   value: number;
-  minSubtotal: number;
   maxUses: number | null;
   usedCount: number;
   perEmail: number | null;
@@ -17,7 +17,12 @@ export type AdminDiscountCode = {
   expiresAt: string | null;
   active: boolean;
   status: "ACTIVE" | "INACTIVE" | "SCHEDULED" | "EXPIRED" | "EXHAUSTED";
+  /** Pedidos pagados o entregados con el código */
+  orders: number;
+  /** Total cobrado en esos pedidos (incluye envío) */
+  revenue: number;
   totalDiscount: number;
+  cancelled: number;
   lastUsedAt: string | null;
 };
 
@@ -25,7 +30,6 @@ type FormState = {
   code: string;
   type: "PERCENT" | "FIXED";
   value: string;
-  minSubtotal: string;
   maxUses: string;
   perEmail: string;
   startsAt: string;
@@ -37,7 +41,6 @@ const EMPTY_FORM: FormState = {
   code: "",
   type: "PERCENT",
   value: "",
-  minSubtotal: "",
   maxUses: "",
   perEmail: "",
   startsAt: "",
@@ -130,7 +133,6 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
       code: c.code,
       type: c.type,
       value: String(c.value),
-      minSubtotal: c.minSubtotal ? String(c.minSubtotal) : "",
       maxUses: c.maxUses !== null ? String(c.maxUses) : "",
       perEmail: c.perEmail !== null ? String(c.perEmail) : "",
       startsAt: toLocalInput(c.startsAt),
@@ -157,7 +159,6 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
     setFormError(null);
 
     const body: Record<string, unknown> = {
-      minSubtotal: form.minSubtotal,
       maxUses: form.maxUses,
       perEmail: form.perEmail,
       startsAt: fromLocalInput(form.startsAt),
@@ -258,6 +259,12 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
             {editing ? `Editar ${editing.code}` : "Nuevo código"}
           </h2>
 
+          <p className="mb-6 text-[11px] tracking-[0.06em] text-riviere-smoke">
+            Los códigos aplican desde una prenda, sin compra mínima, y nunca a productos que
+            ya están en oferta. El límite por cliente cuenta el correo y la dirección de
+            entrega: basta con que coincida uno de los dos.
+          </p>
+
           {locked && (
             <p className="mb-6 border border-amber-200 bg-amber-50 px-4 py-3 text-xs tracking-[0.06em] text-amber-800">
               Este código ya se usó {editing?.usedCount} {editing?.usedCount === 1 ? "vez" : "veces"}.
@@ -323,19 +330,7 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
               </label>
             </div>
 
-            <label className="flex flex-col gap-2">
-              <span className={LABEL_CLS}>Compra mínima (COP, vacío = sin mínimo)</span>
-              <input
-                type="number"
-                value={form.minSubtotal}
-                onChange={(e) => set("minSubtotal", e.target.value)}
-                min={0}
-                step={1}
-                className={INPUT_CLS}
-              />
-            </label>
-
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:col-span-2">
               <label className="flex flex-col gap-2">
                 <span className={LABEL_CLS}>Usos totales</span>
                 <input
@@ -349,7 +344,7 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
                 />
               </label>
               <label className="flex flex-col gap-2">
-                <span className={LABEL_CLS}>Usos por cliente</span>
+                <span className={LABEL_CLS}>Usos por cliente (correo o dirección)</span>
                 <input
                   type="number"
                   value={form.perEmail}
@@ -477,12 +472,32 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
                   <dd className="mt-0.5 tabular-nums">
                     {c.usedCount}
                     {c.maxUses !== null ? ` / ${c.maxUses}` : " (ilimitado)"}
-                    {c.perEmail !== null && ` · ${c.perEmail} por cliente`}
+                    {c.perEmail !== null && ` · ${c.perEmail} por cliente (correo o dirección)`}
                   </dd>
                 </div>
                 <div>
-                  <dt className="uppercase tracking-[0.14em] text-riviere-smoke">Descuento total</dt>
+                  <dt className="uppercase tracking-[0.14em] text-riviere-smoke">Ventas</dt>
+                  <dd className="mt-0.5 tabular-nums">
+                    {COP.format(c.revenue)}
+                    <span className="text-riviere-smoke">
+                      {" "}· {c.orders} pedido{c.orders !== 1 ? "s" : ""}
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="uppercase tracking-[0.14em] text-riviere-smoke">Descuento dado</dt>
                   <dd className="mt-0.5 tabular-nums">{COP.format(c.totalDiscount)}</dd>
+                </div>
+                <div>
+                  <dt className="uppercase tracking-[0.14em] text-riviere-smoke">Ticket promedio</dt>
+                  <dd className="mt-0.5 tabular-nums">
+                    {c.orders > 0 ? COP.format(Math.round(c.revenue / c.orders)) : "—"}
+                    {c.cancelled > 0 && (
+                      <span className="text-riviere-smoke">
+                        {" "}· {c.cancelled} cancelado{c.cancelled !== 1 ? "s" : ""}
+                      </span>
+                    )}
+                  </dd>
                 </div>
                 <div>
                   <dt className="uppercase tracking-[0.14em] text-riviere-smoke">Último uso</dt>
@@ -491,12 +506,6 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
                   </dd>
                 </div>
                 <div>
-                  <dt className="uppercase tracking-[0.14em] text-riviere-smoke">Compra mínima</dt>
-                  <dd className="mt-0.5 tabular-nums">
-                    {c.minSubtotal ? COP.format(c.minSubtotal) : "Sin mínimo"}
-                  </dd>
-                </div>
-                <div className="sm:col-span-2">
                   <dt className="uppercase tracking-[0.14em] text-riviere-smoke">Vigencia</dt>
                   <dd className="mt-0.5">
                     {c.startsAt ? DATE_FMT.format(new Date(c.startsAt)) : "Desde ya"}
@@ -505,6 +514,15 @@ export function DiscountCodesManager({ codes }: { codes: AdminDiscountCode[] }) 
                   </dd>
                 </div>
               </dl>
+
+              {c.orders + c.cancelled > 0 && (
+                <Link
+                  href={`/admin/pedidos?codigo=${encodeURIComponent(c.code)}`}
+                  className="mt-4 inline-block text-[11px] uppercase tracking-[0.14em] text-riviere-smoke underline-offset-4 transition-colors hover:text-riviere-ink hover:underline"
+                >
+                  Ver pedidos con este código →
+                </Link>
+              )}
             </div>
           ))}
         </div>

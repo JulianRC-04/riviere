@@ -164,6 +164,7 @@ export async function POST(req: NextRequest) {
     const productMap = new Map(products.map((p) => [p.id, p]));
 
     let subtotal = 0;
+    let saleSubtotal = 0; // parte del subtotal con descuento de producto
     const orderItems: {
       productId: string;
       estilo: string;
@@ -209,6 +210,7 @@ export async function POST(req: NextRequest) {
 
       const precioFinal = precioConDcto(product.precio, product.dcto);
       subtotal += precioFinal * item.cantidad;
+      if (precioFinal < product.precio) saleSubtotal += precioFinal * item.cantidad;
       orderItems.push({
         productId: product.id,
         estilo: product.estilo,
@@ -222,6 +224,9 @@ export async function POST(req: NextRequest) {
 
     // Costo de envío: gratis en Bogotá, $15.000 en el resto del país
     const ciudad = customer.ciudad.trim();
+    const direccionCompleta = customer.detallesDir?.trim()
+      ? `${customer.direccion.trim()}, ${customer.detallesDir.trim()}`
+      : customer.direccion.trim();
     const envio = location.esBogota ? 0 : COSTO_ENVIO;
 
     // Código de descuento: se valida en el servidor y aplica solo al subtotal
@@ -243,7 +248,9 @@ export async function POST(req: NextRequest) {
       const validation = await validateDiscountCode({
         code: discountCode,
         subtotal,
+        saleSubtotal,
         email: customer.email,
+        address: { direccion: direccionCompleta, ciudad },
       });
       if (!validation.ok) {
         return NextResponse.json(
@@ -292,9 +299,7 @@ export async function POST(req: NextRequest) {
         departamento: customer.departamentoId
           ? location.departamento
           : "",
-        direccion: customer.detallesDir?.trim()
-          ? `${customer.direccion.trim()}, ${customer.detallesDir.trim()}`
-          : customer.direccion.trim(),
+        direccion: direccionCompleta,
       },
       total,
       envio,

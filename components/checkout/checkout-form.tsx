@@ -268,6 +268,11 @@ export function CheckoutForm() {
               <p className="text-sm tabular-nums">-{COP.format(descuento)}</p>
             </div>
           )}
+          {discount.applied?.excludesSaleItems && (
+            <p className="-mt-1 text-[11px] tracking-[0.06em] text-riviere-smoke">
+              Este código no aplica a los productos en oferta de tu carrito.
+            </p>
+          )}
           <div className="flex items-center justify-between">
             <p className="text-xs uppercase tracking-[0.2em] text-riviere-smoke">
               Envío
@@ -330,6 +335,16 @@ export function CheckoutForm() {
                 {discount.error}
               </p>
             )}
+            <p className="mt-2 text-[11px] tracking-[0.06em] text-riviere-smoke/70">
+              Un código por pedido. No aplica al envío ni a productos en oferta.{" "}
+              <Link
+                href="/codigos-de-descuento"
+                target="_blank"
+                className="underline underline-offset-2 transition-colors hover:text-riviere-ink"
+              >
+                Ver condiciones
+              </Link>
+            </p>
           </div>
         )}
       </div>

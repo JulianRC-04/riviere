@@ -57,6 +57,7 @@ export async function POST(req: NextRequest) {
     const productMap = new Map(products.map((p) => [p.id, p]));
 
     let subtotal = 0;
+    let saleSubtotal = 0; // parte del subtotal con descuento de producto
     for (const item of items) {
       const cantidad = Number(item.cantidad);
       const product = productMap.get(item.productId);
@@ -66,19 +67,30 @@ export async function POST(req: NextRequest) {
       if (!product || !existe || !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 20) {
         return invalid();
       }
-      subtotal += precioConDcto(product.precio, product.dcto) * cantidad;
+      const precioFinal = precioConDcto(product.precio, product.dcto);
+      subtotal += precioFinal * cantidad;
+      if (precioFinal < product.precio) saleSubtotal += precioFinal * cantidad;
     }
 
     const validation = await validateDiscountCode({
       code: body.code,
       subtotal,
+      saleSubtotal,
       email: body.email,
     });
     if (!validation.ok) return invalid();
     await refundRateLimit(rateKey);
 
     const { code, type, value, amount } = validation.snapshot;
-    return NextResponse.json({ code, type, value, amount, subtotal });
+    return NextResponse.json({
+      code,
+      type,
+      value,
+      amount,
+      subtotal,
+      // Hay productos en oferta a los que el código no se aplicó
+      excludesSaleItems: saleSubtotal > 0,
+    });
   } catch (err) {
     console.error("[checkout/discount]", err);
     return NextResponse.json(
