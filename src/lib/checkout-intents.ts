@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
+import type { DiscountSnapshot } from "./discount-codes";
 
-type IntentPayload = {
+export type IntentPayload = {
   items: Array<{
     productId: string;
     estilo: string;
@@ -20,6 +21,8 @@ type IntentPayload = {
   };
   total: number;
   envio: number;
+  // Ausente en intents creados antes de los códigos de descuento
+  discount?: DiscountSnapshot;
 };
 
 export async function saveCheckoutIntent(reference: string, payload: IntentPayload) {

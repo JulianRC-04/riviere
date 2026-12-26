@@ -23,14 +23,16 @@ const DATE_FMT = new Intl.DateTimeFormat("es-CO", {
 
 const STATUS_LABEL: Record<string, string> = {
   PENDING_PAYMENT: "Pendiente",
-  PAID: "Entregado",
+  PAID: "Pagado",
+  DELIVERED: "Entregado",
   FAILED: "Fallido",
   CANCELLED: "Cancelado",
 };
 
 const STATUS_STYLE: Record<string, string> = {
   PENDING_PAYMENT: "bg-amber-50 text-amber-700 border-amber-200",
-  PAID: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  PAID: "bg-sky-50 text-sky-700 border-sky-200",
+  DELIVERED: "bg-emerald-50 text-emerald-700 border-emerald-200",
   FAILED: "bg-red-50 text-red-600 border-red-200",
   CANCELLED: "bg-red-50 text-red-600 border-red-200",
 };
@@ -58,6 +60,7 @@ export default async function AdminPedidosPage() {
   );
 
   const paid = orders.filter((o) => o.status === "PAID").length;
+  const delivered = orders.filter((o) => o.status === "DELIVERED").length;
   const pending = orders.filter((o) => o.status === "PENDING_PAYMENT").length;
 
   return (
@@ -75,7 +78,7 @@ export default async function AdminPedidosPage() {
           <div>
             <h1 className="text-2xl font-light uppercase tracking-[0.18em]">Pedidos</h1>
             <p className="mt-1 text-xs uppercase tracking-[0.14em] text-riviere-smoke">
-              {orders.length} total · {paid} pagados · {pending} pendientes
+              {orders.length} total · {paid} pagados · {delivered} entregados · {pending} pendientes
             </p>
           </div>
         </div>
@@ -200,6 +203,23 @@ export default async function AdminPedidosPage() {
                       })}
                     </tbody>
                     <tfoot className="border-t border-riviere-ink/10">
+                      {order.discountCode && order.discountAmount > 0 && (
+                        <tr>
+                          <td
+                            colSpan={5}
+                            className="px-6 py-2 text-right text-[10px] uppercase tracking-[0.12em] text-emerald-700"
+                          >
+                            Descuento ({order.discountCode}
+                            {order.discountType === "PERCENT"
+                              ? ` · ${order.discountValue}%`
+                              : ""}
+                            )
+                          </td>
+                          <td className="px-6 py-2 text-right text-xs text-emerald-700">
+                            −{COP.format(order.discountAmount)}
+                          </td>
+                        </tr>
+                      )}
                       {order.envio > 0 && (
                         <tr>
                           <td
@@ -228,7 +248,7 @@ export default async function AdminPedidosPage() {
                   </table>
                 </div>
 
-                {order.status === "PENDING_PAYMENT" && (
+                {order.status === "PAID" && (
                   <div className="px-6 pb-5">
                     <PedidoActions orderId={order.id} />
                   </div>

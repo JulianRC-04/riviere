@@ -56,7 +56,7 @@ export default async function EditProductPage({
     ).trim();
     const material = ((formData.get("material") as string) ?? "").trim();
 
-    if (isNaN(precio) || precio <= 0) {
+    if (!Number.isInteger(precio) || precio <= 0) {
       redirect(`/admin/productos/${productEstilo}?error=1`);
     }
     if (dcto !== null && (isNaN(dcto) || dcto < 0 || dcto > 100)) {
@@ -186,7 +186,7 @@ export default async function EditProductPage({
                   name="precio"
                   type="number"
                   min="1000"
-                  step="1000"
+                  step="100"
                   defaultValue={product.precio}
                   required
                   className="border border-riviere-ink/15 bg-transparent px-3 py-2 text-sm outline-none transition-colors focus:border-riviere-ink"

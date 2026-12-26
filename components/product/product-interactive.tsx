@@ -84,7 +84,26 @@ export function ProductInteractive({
 
   const disponibleParaAgregar = Math.max(0, variantStock - cantidadEnCarrito);
 
+  function stockDe(talla: string, color: string): number {
+    return (
+      variantes.find((v) => v.talla === talla && v.color === color)?.cantidad ?? 0
+    );
+  }
+
+  // Talla disponible = al menos un color con stock en esa talla
+  function tallaDisponible(talla: string): boolean {
+    return tieneColores
+      ? colores.some((c) => stockDe(talla, c) > 0)
+      : stockDe(talla, colorAuto) > 0;
+  }
+
+  // Colores con stock para la talla elegida
+  const coloresDisponibles = tallaSeleccionada
+    ? colores.filter((c) => stockDe(tallaSeleccionada, c) > 0)
+    : [];
+
   function handleColorChange(color: string) {
+    if (color === colorSeleccionado) return;
     setColorSeleccionado(color);
     setAdded(false);
     setCantidad(1);
@@ -97,6 +116,16 @@ export function ProductInteractive({
     setTallaSeleccionada(talla);
     setAdded(false);
     setCantidad(1);
+    if (!tieneColores) return;
+
+    const disponibles = colores.filter((c) => stockDe(talla, c) > 0);
+    if (disponibles.length === 1) {
+      // Un solo color en esta talla: se selecciona solo
+      handleColorChange(disponibles[0]);
+    } else if (!disponibles.includes(colorSeleccionado)) {
+      // El color elegido no existe en la nueva talla
+      setColorSeleccionado("");
+    }
   }
 
   function handleAdd() {
@@ -122,18 +151,20 @@ export function ProductInteractive({
     setAdded(true);
   }
 
-  // Talla disponible = variante con stock > 0 para el color elegido
-  function tallaDisponible(talla: string): boolean {
-    const v = variantes.find(
-      (v) => v.talla === talla && v.color === colorSeleccionado,
-    );
-    return (v?.cantidad ?? 0) > 0;
-  }
+  const seleccionCompleta =
+    tallaSeleccionada !== "" && (!tieneColores || colorSeleccionado !== "");
+  const canAdd = seleccionCompleta && disponibleParaAgregar > 0;
 
-  const canAdd =
-    tallaSeleccionada !== "" &&
-    (!tieneColores || colorSeleccionado !== "") &&
-    disponibleParaAgregar > 0;
+  // El botón indica el siguiente paso pendiente
+  const addLabel = added
+    ? "Agregado al carrito ✓"
+    : !tallaSeleccionada
+      ? "Selecciona una talla"
+      : tieneColores && !colorSeleccionado
+        ? "Selecciona un color"
+        : disponibleParaAgregar <= 0
+          ? "Sin unidades disponibles"
+          : "Agregar al carrito";
 
   return (
     <div className="grid gap-12 md:grid-cols-2 md:gap-20">
@@ -176,7 +207,7 @@ export function ProductInteractive({
           <p className="text-2xl font-light">
             {currencyFormatter.format(precioFinal)}
           </p>
-          {dcto && (
+          {dcto ? (
             <>
               <p className="text-sm text-riviere-smoke line-through">
                 {currencyFormatter.format(precio)}
@@ -185,7 +216,7 @@ export function ProductInteractive({
                 -{dcto}%
               </span>
             </>
-          )}
+          ) : null}
         </div>
 
         <div className="mt-8 space-y-7 border-t border-riviere-ink/10 pt-8">
@@ -214,36 +245,22 @@ export function ProductInteractive({
 
         {disponible && (
           <div className="mt-12 flex flex-col gap-5">
-            {/* Color — solo si hay varios */}
-            {tieneColores && (
-              <div>
-                <p className="mb-3 text-xs uppercase tracking-[0.2em] text-riviere-smoke">
-                  Color{colorSeleccionado ? ` — ${colorSeleccionado}` : ""}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {colores.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => handleColorChange(c)}
-                      className={`border px-3 py-1.5 text-xs uppercase tracking-[0.14em] transition-colors ${
-                        colorSeleccionado === c
-                          ? "border-riviere-ink bg-riviere-ink text-white"
-                          : "border-riviere-ink/15 hover:border-riviere-ink"
-                      }`}
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Talla */}
+            {/* Paso 1: Talla */}
             <div>
-              <p className="mb-3 text-xs uppercase tracking-[0.2em] text-riviere-smoke">
-                Talla{tallaSeleccionada ? ` — ${tallaSeleccionada}` : ""}
-              </p>
+              <div className="mb-3 flex items-baseline justify-between gap-4">
+                <p className="text-xs uppercase tracking-[0.2em] text-riviere-smoke">
+                  {tieneColores && "1. "}Talla
+                  {tallaSeleccionada && (
+                    <span className="text-riviere-ink"> — {tallaSeleccionada}</span>
+                  )}
+                </p>
+                <Link
+                  href="/guia-de-tallas"
+                  className="text-[11px] uppercase tracking-[0.14em] text-riviere-smoke/60 transition-colors hover:text-riviere-ink"
+                >
+                  Guía de tallas →
+                </Link>
+              </div>
               <div className="flex flex-wrap gap-2">
                 {tallas.map((t) => {
                   const hayStock = tallaDisponible(t);
@@ -253,12 +270,14 @@ export function ProductInteractive({
                       type="button"
                       onClick={() => hayStock && handleTallaChange(t)}
                       disabled={!hayStock}
-                      className={`border px-3 py-1.5 text-xs uppercase tracking-[0.14em] transition-colors ${
+                      aria-pressed={tallaSeleccionada === t}
+                      title={hayStock ? undefined : "Agotada"}
+                      className={`min-w-[3rem] border px-4 py-2.5 text-xs uppercase tracking-[0.14em] transition-colors ${
                         tallaSeleccionada === t
                           ? "border-riviere-ink bg-riviere-ink text-white"
                           : hayStock
                             ? "border-riviere-ink/15 hover:border-riviere-ink"
-                            : "border-riviere-ink/8 text-riviere-smoke/30 line-through cursor-not-allowed"
+                            : "cursor-not-allowed border-riviere-ink/8 text-riviere-smoke/30 line-through"
                       }`}
                     >
                       {t}
@@ -266,13 +285,58 @@ export function ProductInteractive({
                   );
                 })}
               </div>
-              <Link
-                href="/guia-de-tallas"
-                className="mt-3 inline-block text-[11px] uppercase tracking-[0.14em] text-riviere-smoke/60 transition-colors hover:text-riviere-ink"
-              >
-                Guía de tallas →
-              </Link>
             </div>
+
+            {/* Paso 2: Color — solo si hay varios */}
+            {tieneColores && (
+              <div>
+                <p className="mb-3 text-xs uppercase tracking-[0.2em] text-riviere-smoke">
+                  2. Color
+                  {colorSeleccionado && (
+                    <span className="text-riviere-ink"> — {colorSeleccionado}</span>
+                  )}
+                </p>
+                {!tallaSeleccionada ? (
+                  <p className="text-xs tracking-wide text-riviere-smoke/70">
+                    Elige una talla para ver los colores disponibles ({colores.join(", ")}).
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {colores.map((c) => {
+                      const hayStock = coloresDisponibles.includes(c);
+                      return (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => hayStock && handleColorChange(c)}
+                          disabled={!hayStock}
+                          aria-pressed={colorSeleccionado === c}
+                          title={hayStock ? undefined : `Agotado en talla ${tallaSeleccionada}`}
+                          className={`border px-4 py-2.5 text-xs uppercase tracking-[0.14em] transition-colors ${
+                            colorSeleccionado === c
+                              ? "border-riviere-ink bg-riviere-ink text-white"
+                              : hayStock
+                                ? "border-riviere-ink/15 hover:border-riviere-ink"
+                                : "cursor-not-allowed border-riviere-ink/8 text-riviere-smoke/30 line-through"
+                          }`}
+                        >
+                          {c}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Aviso de pocas unidades */}
+            {seleccionCompleta && variantStock > 0 && variantStock <= 3 && (
+              <p className="text-xs uppercase tracking-[0.14em] text-amber-700">
+                {variantStock === 1
+                  ? "¡Última unidad disponible!"
+                  : `¡Solo quedan ${variantStock} unidades!`}
+              </p>
+            )}
 
             {/* Cantidad */}
             <div>
@@ -302,7 +366,7 @@ export function ProductInteractive({
                   onClick={() =>
                     setCantidad((q) => Math.min(disponibleParaAgregar, q + 1))
                   }
-                  disabled={cantidad >= disponibleParaAgregar || !tallaSeleccionada}
+                  disabled={cantidad >= disponibleParaAgregar || !seleccionCompleta}
                   className="px-4 py-2 text-sm transition-colors hover:bg-riviere-stone disabled:opacity-30"
                 >
                   +
@@ -322,7 +386,7 @@ export function ProductInteractive({
                     : "border-riviere-ink bg-riviere-ink hover:bg-riviere-ink/85"
                 } text-white`}
               >
-                {added ? "Agregado al carrito ✓" : "Agregar al carrito"}
+                {addLabel}
               </Button>
 
               {added && (

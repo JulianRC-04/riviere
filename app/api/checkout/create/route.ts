@@ -2,10 +2,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { generateIntegrityHash } from "@/src/lib/wompi";
 import { saveCheckoutIntent } from "@/src/lib/checkout-intents";
+import { precioConDcto } from "@/src/lib/pricing";
+import {
+  PUBLIC_INVALID_CODE_MESSAGE,
+  getWompiMinAmount,
+  validateDiscountCode,
+  type DiscountSnapshot,
+} from "@/src/lib/discount-codes";
 import path from "path";
 import fs from "fs";
 
 const COSTO_ENVIO = 15_000;
+
+const COP = new Intl.NumberFormat("es-CO", {
+  style: "currency",
+  currency: "COP",
+  maximumFractionDigits: 0,
+});
 
 function getDepartamentoNombre(id: string): string {
   try {
@@ -16,11 +29,6 @@ function getDepartamentoNombre(id: string): string {
   } catch {
     return id;
   }
-}
-
-function precioConDcto(precio: number, dcto: number | null): number {
-  if (!dcto) return precio;
-  return Math.round(precio * (1 - dcto / 100));
 }
 
 type CheckoutItem = {
@@ -45,9 +53,11 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as {
       items: CheckoutItem[];
       customer: CheckoutCustomer;
+      expectedTotal?: number;
+      discountCode?: string;
     };
 
-    const { items, customer } = body;
+    const { items, customer, expectedTotal, discountCode } = body;
 
     if (
       !items?.length ||
@@ -150,7 +160,48 @@ export async function POST(req: NextRequest) {
     // Costo de envío: gratis en Bogotá, $15.000 en el resto del país
     const ciudad = customer.ciudad.trim();
     const envio = ciudad.toLowerCase().includes("bogot") ? 0 : COSTO_ENVIO;
-    const total = subtotal + envio;
+
+    // Código de descuento: se valida en el servidor y aplica solo al subtotal
+    let discount: DiscountSnapshot | undefined;
+    if (typeof discountCode === "string" && discountCode.trim()) {
+      const validation = await validateDiscountCode({
+        code: discountCode,
+        subtotal,
+        email: customer.email,
+      });
+      if (!validation.ok) {
+        return NextResponse.json(
+          { error: PUBLIC_INVALID_CODE_MESSAGE, code: "INVALID_DISCOUNT" },
+          { status: 400 },
+        );
+      }
+      discount = validation.snapshot;
+    }
+
+    const total = subtotal - (discount?.amount ?? 0) + envio;
+
+    // El cliente envía el total que mostró; si los precios cambiaron, no se cobra
+    if (typeof expectedTotal === "number" && expectedTotal !== total) {
+      return NextResponse.json(
+        {
+          error:
+            "Los precios de tu carrito cambiaron. Revisa el nuevo total antes de pagar.",
+          code: "PRICE_CHANGED",
+        },
+        { status: 409 },
+      );
+    }
+
+    const minAmount = getWompiMinAmount();
+    if (total < minAmount) {
+      return NextResponse.json(
+        {
+          error: `El total a pagar debe ser de al menos ${COP.format(minAmount)}`,
+          code: "BELOW_MINIMUM",
+        },
+        { status: 400 },
+      );
+    }
 
     const reference = `RIVIERE-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
@@ -170,15 +221,17 @@ export async function POST(req: NextRequest) {
       },
       total,
       envio,
+      ...(discount ? { discount } : {}),
     });
 
     const amountInCents = total * 100;
     const integrityHash = generateIntegrityHash(reference, amountInCents);
 
-    const origin =
+    const origin = (
       process.env.NEXT_PUBLIC_APP_URL?.trim() ||
       req.headers.get("origin") ||
-      "http://localhost:3000";
+      "http://localhost:3000"
+    ).replace(/\/+$/, "");
 
     const redirectUrl = `${origin}/checkout/resultado?ref=${reference}`;
 

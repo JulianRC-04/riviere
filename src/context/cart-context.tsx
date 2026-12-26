@@ -5,6 +5,8 @@ import {
   useReducer,
   useEffect,
   useState,
+  useRef,
+  useCallback,
 } from "react";
 
 export type CartItem = {
@@ -21,11 +23,59 @@ export type CartItem = {
   cantidad: number; // cantidad en el carrito
 };
 
+// Datos actuales de un item según la BD (respuesta de /api/cart/sync)
+export type SyncedItem = {
+  productId: string;
+  talla: string;
+  color: string;
+  found: boolean;
+  precio?: number;
+  precioOriginal?: number;
+  dcto?: number | null;
+  stock?: number;
+};
+
+const syncKey = (productId: string, talla: string, color?: string) =>
+  `${productId}|${talla}|${color ?? ""}`;
+
+// Aplica precios y stock de la BD; descarta items que ya no existen o sin stock
+function applySync(items: CartItem[], synced: SyncedItem[]): CartItem[] {
+  const map = new Map(synced.map((s) => [syncKey(s.productId, s.talla, s.color), s]));
+  return items.flatMap((item) => {
+    const s = map.get(syncKey(item.id, item.talla, item.color));
+    if (!s) return [item];
+    if (!s.found || !s.stock || s.stock < 1) return [];
+    return [
+      {
+        ...item,
+        precio: s.precio ?? item.precio,
+        precioOriginal: s.precioOriginal ?? item.precioOriginal,
+        dcto: s.dcto ?? null,
+        stockMax: s.stock,
+        cantidad: Math.min(item.cantidad, s.stock),
+      },
+    ];
+  });
+}
+
+function cartChanged(before: CartItem[], after: CartItem[]): boolean {
+  if (before.length !== after.length) return true;
+  return before.some((b, idx) => {
+    const a = after[idx];
+    return (
+      a.cartKey !== b.cartKey ||
+      a.precio !== b.precio ||
+      a.cantidad !== b.cantidad
+    );
+  });
+}
+
 type CartAction =
   | { type: "HYDRATE"; items: CartItem[] }
   | { type: "ADD"; item: Omit<CartItem, "cantidad">; cantidad?: number }
   | { type: "REMOVE"; cartKey: string }
   | { type: "UPDATE_QTY"; cartKey: string; cantidad: number }
+  | { type: "SYNC"; synced: SyncedItem[] }
   | { type: "CLEAR" };
 
 function reducer(
@@ -64,6 +114,8 @@ function reducer(
             : i,
         ),
       };
+    case "SYNC":
+      return { items: applySync(state.items, action.synced) };
     case "CLEAR":
       return { items: [] };
     default:
@@ -79,6 +131,11 @@ type CartContextValue = {
   removeItem: (cartKey: string) => void;
   updateQty: (cartKey: string, cantidad: number) => void;
   clearCart: () => void;
+  /** Revalida precios y stock contra la BD. Devuelve true si el carrito cambió. */
+  syncCart: () => Promise<boolean>;
+  /** Aviso para el usuario cuando la sincronización cambió el carrito */
+  syncNotice: string | null;
+  dismissSyncNotice: () => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -88,6 +145,40 @@ const STORAGE_KEY = "riviere_cart";
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, { items: [] });
   const [hydrated, setHydrated] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const itemsRef = useRef(state.items);
+  itemsRef.current = state.items;
+
+  const syncCart = useCallback(async (): Promise<boolean> => {
+    const current = itemsRef.current;
+    if (current.length === 0) return false;
+    try {
+      const res = await fetch("/api/cart/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: current.map((i) => ({
+            productId: i.id,
+            talla: i.talla,
+            color: i.color,
+          })),
+        }),
+      });
+      if (!res.ok) return false;
+      const data = (await res.json()) as { items?: SyncedItem[] };
+      const synced = data.items ?? [];
+      const changed = cartChanged(itemsRef.current, applySync(itemsRef.current, synced));
+      dispatch({ type: "SYNC", synced });
+      if (changed) {
+        setSyncNotice(
+          "Actualizamos tu carrito: algunos precios o la disponibilidad cambiaron.",
+        );
+      }
+      return changed;
+    } catch {
+      return false;
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -97,13 +188,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const parsed = (JSON.parse(stored) as CartItem[]).filter(
           (i) => i.cartKey && i.talla,
         );
-        if (parsed.length) dispatch({ type: "HYDRATE", items: parsed });
+        if (parsed.length) {
+          dispatch({ type: "HYDRATE", items: parsed });
+          itemsRef.current = parsed;
+          void syncCart();
+        }
       }
     } catch {
       // localStorage unavailable or corrupt
     }
     setHydrated(true);
-  }, []);
+  }, [syncCart]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -124,6 +219,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         updateQty: (cartKey, cantidad) =>
           dispatch({ type: "UPDATE_QTY", cartKey, cantidad }),
         clearCart: () => dispatch({ type: "CLEAR" }),
+        syncCart,
+        syncNotice,
+        dismissSyncNotice: () => setSyncNotice(null),
       }}
     >
       {children}

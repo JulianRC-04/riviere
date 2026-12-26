@@ -22,16 +22,25 @@ export async function POST(req: NextRequest) {
       const txn = body.data?.transaction;
       if (!txn?.reference) return NextResponse.json({ ok: true });
 
-      const { reference, status, id: wompiTransactionId } = txn as {
+      const {
+        reference,
+        status,
+        id: wompiTransactionId,
+        amount_in_cents: amountInCents,
+      } = txn as {
         reference: string;
         status: string;
         id: string;
+        amount_in_cents?: number;
       };
 
       if (status === "APPROVED") {
-        await finalizeCheckout(reference, "PAID", wompiTransactionId).catch(
-          console.error,
-        );
+        await finalizeCheckout(
+          reference,
+          "PAID",
+          wompiTransactionId,
+          amountInCents,
+        ).catch(console.error);
       } else if (
         status === "DECLINED" ||
         status === "ERROR" ||

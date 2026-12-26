@@ -5,8 +5,9 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { trackFbEvent } from "@/components/analytics/facebook-pixel";
 import { useCart } from "@/src/context/cart-context";
+import { clearStoredDiscountCode } from "@/components/checkout/use-discount-code";
 
-type OrderStatus = "PENDING_PAYMENT" | "PAID" | "FAILED" | "CANCELLED";
+type OrderStatus = "PENDING_PAYMENT" | "PAID" | "DELIVERED" | "FAILED" | "CANCELLED";
 
 type OrderResponse = {
   status: OrderStatus;
@@ -78,9 +79,10 @@ export function ResultadoContent() {
   }, [wompiId, fallbackRef]);
 
   useEffect(() => {
-    if (order?.status === "PAID" && !purchaseTracked.current) {
+    if ((order?.status === "PAID" || order?.status === "DELIVERED") && !purchaseTracked.current) {
       purchaseTracked.current = true;
       clearCart();
+      clearStoredDiscountCode();
       trackFbEvent("Purchase", {
         value: order.total / 100,
         currency: "COP",
@@ -134,7 +136,7 @@ export function ResultadoContent() {
   }
 
   // ── Pago aprobado ───────────────────────────────────────────────────────────
-  if (order.status === "PAID") {
+  if (order.status === "PAID" || order.status === "DELIVERED") {
     return (
       <div className="container flex min-h-[60vh] flex-col items-center justify-center py-24 text-center">
         <div className="mb-8 flex h-16 w-16 items-center justify-center rounded-full border border-emerald-600/30 bg-emerald-50">

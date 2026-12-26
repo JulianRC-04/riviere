@@ -1,7 +1,8 @@
 import { createHash, timingSafeEqual } from "crypto";
 
+// El ambiente lo define la llave pública: es la que usa el checkout de Wompi
 function wompiBaseUrl(): string {
-  const key = process.env.WOMPI_PRIVATE_KEY ?? process.env.NEXT_PUBLIC_WOMPI_PUBLIC_KEY ?? "";
+  const key = process.env.NEXT_PUBLIC_WOMPI_PUBLIC_KEY ?? "";
   return key.includes("_test_")
     ? "https://sandbox.wompi.co/v1"
     : "https://production.wompi.co/v1";
@@ -18,15 +19,16 @@ export type WompiTransaction = {
 export async function getWompiTransaction(
   wompiId: string,
 ): Promise<WompiTransaction | null> {
-  const privateKey = process.env.WOMPI_PRIVATE_KEY;
-  if (!privateKey) return null;
-
   try {
-    const res = await fetch(`${wompiBaseUrl()}/transactions/${wompiId}`, {
-      headers: { Authorization: `Bearer ${privateKey}` },
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
+    // GET /transactions/:id es público en Wompi: no requiere llave privada
+    const res = await fetch(
+      `${wompiBaseUrl()}/transactions/${encodeURIComponent(wompiId)}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) {
+      console.error(`[wompi] GET transaction ${wompiId} -> ${res.status}`);
+      return null;
+    }
     const body = (await res.json()) as { data?: WompiTransaction };
     return body.data ?? null;
   } catch {
