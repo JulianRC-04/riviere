@@ -48,23 +48,52 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+model DiscountCode {
+  id          String       @id @default(uuid())
+  code        String       @unique // siempre en mayúsculas
+  type        DiscountType
+  value       Int // porcentaje (1–100) o monto fijo en COP
+  minSubtotal Int          @default(0)
+  maxUses     Int? // null = ilimitado
+  usedCount   Int          @default(0)
+  perEmail    Int? // usos por cliente, null = ilimitado
+  startsAt    DateTime?
+  expiresAt   DateTime?
+  active      Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@map("discount_codes")
+}
+
 model Order {
-  id                 String      @id @default(uuid())
-  reference          String      @unique
-  status             OrderStatus @default(PENDING_PAYMENT)
+  id                 String        @id @default(uuid())
+  reference          String        @unique
+  status             OrderStatus   @default(PENDING_PAYMENT)
   total              Int
-  envio              Int         @default(0)
+  envio              Int           @default(0)
   customerName       String
   customerEmail      String
-  customerPhone      String      @default("")
-  customerCity       String      @default("")
-  customerDepartment String      @default("")
-  customerAddress    String      @default("")
+  customerPhone      String        @default("")
+  customerCity       String        @default("")
+  customerDepartment String        @default("")
+  customerAddress    String        @default("")
   wompiTransactionId String?
-  createdAt          DateTime    @default(now())
-  updatedAt          DateTime    @updatedAt
+  // Snapshot del código de descuento aplicado al momento del pago
+  discountCode       String?
+  discountType       DiscountType?
+  discountValue      Int?
+  discountAmount     Int           @default(0)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
   items              OrderItem[]
 
+  @@index([discountCode, customerEmail])
   @@map("orders")
 }
 
@@ -85,14 +114,14 @@ model OrderItem {
 }
 
 model CheckoutIntent {
-  id                 String   @id @default(uuid())
-  reference          String   @unique
+  id                 String    @id @default(uuid())
+  reference          String    @unique
   payload            Json
-  status             String   @default("PENDING")
+  status             String    @default("PENDING")
   wompiTransactionId String?
   consumedAt         DateTime?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   @@map("checkout_intents")
 }
