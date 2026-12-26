@@ -330,6 +330,16 @@ export function CheckoutForm() {
                 {discount.error}
               </p>
             )}
+            <p className="mt-2 text-[11px] tracking-[0.06em] text-riviere-smoke/70">
+              Un código por pedido, no aplica al envío.{" "}
+              <Link
+                href="/codigos-de-descuento"
+                target="_blank"
+                className="underline underline-offset-2 transition-colors hover:text-riviere-ink"
+              >
+                Ver condiciones
+              </Link>
+            </p>
           </div>
         )}
       </div>
