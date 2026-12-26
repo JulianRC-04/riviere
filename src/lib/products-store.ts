@@ -38,6 +38,7 @@ export type MergedProduct = {
   sortOrder: number;
   estado: string;
   hasImage: boolean;
+  archived: boolean;
   descripcion?: string;
   nombre: string;
   material?: string;
@@ -60,6 +61,7 @@ type DBProduct = {
   sortOrder: number;
   estado: string;
   hasImage: boolean;
+  archivedAt: Date | null;
   descripcion: string | null;
   nombre: string;
   material: string | null;
@@ -102,6 +104,7 @@ function toMerged(p: DBProduct): MergedProduct {
     sortOrder: p.sortOrder,
     estado: p.estado,
     hasImage: p.hasImage,
+    archived: p.archivedAt !== null,
     descripcion: p.descripcion ?? undefined,
     nombre: p.nombre,
     material: p.material ?? undefined,
@@ -113,8 +116,14 @@ function toMerged(p: DBProduct): MergedProduct {
   };
 }
 
-export async function getAllProducts(): Promise<MergedProduct[]> {
+type VisibilityOptions = { includeArchived?: boolean };
+
+/** Por defecto solo productos publicados; el admin pasa includeArchived. */
+export async function getAllProducts(
+  { includeArchived = false }: VisibilityOptions = {},
+): Promise<MergedProduct[]> {
   const rows = await prisma.product.findMany({
+    where: includeArchived ? undefined : { archivedAt: null },
     orderBy: [{ sortOrder: "asc" }, { estilo: "asc" }],
     include: { variantes: true, images: IMAGES_INCLUDE },
   });
@@ -124,6 +133,7 @@ export async function getAllProducts(): Promise<MergedProduct[]> {
 export async function hasActiveOffers(): Promise<boolean> {
   const count = await prisma.product.count({
     where: {
+      archivedAt: null,
       dcto: {
         not: null,
         gt: 0,
@@ -151,6 +161,7 @@ export async function applyRandomDiscounts(
 }> {
   const eligibleProducts = await prisma.product.findMany({
     where: {
+      archivedAt: null,
       OR: [{ dcto: null }, { dcto: 0 }],
     },
     select: { id: true },
@@ -186,9 +197,13 @@ export async function saveSortOrder(ids: string[]): Promise<void> {
 
 export async function getProductByEstilo(
   estilo: string,
+  { includeArchived = false }: VisibilityOptions = {},
 ): Promise<MergedProduct | null> {
   const row = await prisma.product.findFirst({
-    where: { estilo: { equals: estilo, mode: "insensitive" } },
+    where: {
+      estilo: { equals: estilo, mode: "insensitive" },
+      ...(includeArchived ? {} : { archivedAt: null }),
+    },
     include: { variantes: true, images: IMAGES_INCLUDE },
   });
   return row ? toMerged(row) : null;

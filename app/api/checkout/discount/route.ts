@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     // Subtotal con precios de la BD (ya con descuento de producto)
     const productIds = [...new Set(items.map((i) => String(i.productId)))];
     const products = await prisma.product.findMany({
-      where: { id: { in: productIds } },
+      where: { id: { in: productIds }, archivedAt: null },
       include: { variantes: true },
     });
     const productMap = new Map(products.map((p) => [p.id, p]));

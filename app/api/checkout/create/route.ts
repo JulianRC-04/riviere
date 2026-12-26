@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
     // Fetch products + variants from DB — backend es la única fuente de precios y stock
     const productIds = [...new Set(items.map((i) => i.productId))];
     const products = await prisma.product.findMany({
-      where: { id: { in: productIds } },
+      where: { id: { in: productIds }, archivedAt: null },
       include: { variantes: true },
     });
     const productMap = new Map(products.map((p) => [p.id, p]));
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest) {
       const product = productMap.get(item.productId);
       if (!product) {
         return NextResponse.json(
-          { error: "Producto no encontrado" },
+          { error: "Un producto de tu carrito ya no está disponible" },
           { status: 400 },
         );
       }
