@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { trackFbEvent } from "@/components/analytics/facebook-pixel";
 import { useCart } from "@/src/context/cart-context";
+import { clearStoredDiscountCode } from "@/components/checkout/use-discount-code";
 
 type OrderStatus = "PENDING_PAYMENT" | "PAID" | "DELIVERED" | "FAILED" | "CANCELLED";
 
@@ -81,6 +82,7 @@ export function ResultadoContent() {
     if ((order?.status === "PAID" || order?.status === "DELIVERED") && !purchaseTracked.current) {
       purchaseTracked.current = true;
       clearCart();
+      clearStoredDiscountCode();
       trackFbEvent("Purchase", {
         value: order.total / 100,
         currency: "COP",

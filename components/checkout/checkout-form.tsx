@@ -1,9 +1,11 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { X } from "lucide-react";
 import { useCart } from "@/src/context/cart-context";
 import { Button } from "@/components/ui/button";
 import { SyncNotice } from "@/components/cart/sync-notice";
+import { useDiscountCode } from "@/components/checkout/use-discount-code";
 
 const COP = new Intl.NumberFormat("es-CO", {
   style: "currency",
@@ -65,6 +67,7 @@ export function CheckoutForm() {
   const [direccionError, setDireccionError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const discount = useDiscountCode(items);
 
   useEffect(() => {
     fetch("/api/colombia")
@@ -113,7 +116,8 @@ export function CheckoutForm() {
 
   const esBogota = fields.ciudad.toLowerCase().includes("bogot");
   const envio = fields.ciudad && !esBogota ? COSTO_ENVIO : 0;
-  const total = subtotal + envio;
+  const descuento = Math.min(discount.applied?.amount ?? 0, subtotal);
+  const total = subtotal - descuento + envio;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,14 +156,25 @@ export function CheckoutForm() {
             detallesDir: fields.detallesDireccion,
           },
           expectedTotal: total,
+          ...(discount.applied ? { discountCode: discount.applied.code } : {}),
         }),
       });
 
-      const data = (await res.json()) as { wompiUrl?: string; error?: string };
+      const data = (await res.json()) as {
+        wompiUrl?: string;
+        error?: string;
+        code?: string;
+      };
 
       if (!res.ok || !data.wompiUrl) {
-        // Precio o stock desactualizado: refresca el carrito para mostrar el total real
-        if (res.status === 400 || res.status === 409) await syncCart();
+        if (data.code === "INVALID_DISCOUNT") {
+          // El código dejó de aplicar: se quita y el cliente ve el nuevo total
+          discount.reject(data.error);
+        } else if (res.status === 400 || res.status === 409) {
+          // Precio o stock desactualizado: refresca el carrito y el descuento
+          await syncCart();
+          await discount.revalidate();
+        }
         setError(data.error ?? "No se pudo crear la orden");
         setLoading(false);
         return;
@@ -237,6 +252,22 @@ export function CheckoutForm() {
             </p>
             <p className="text-sm tabular-nums">{COP.format(subtotal)}</p>
           </div>
+          {discount.applied && (
+            <div className="flex items-center justify-between text-emerald-700">
+              <p className="flex items-center gap-2 text-xs uppercase tracking-[0.2em]">
+                Descuento ({discount.applied.code})
+                <button
+                  type="button"
+                  onClick={discount.remove}
+                  aria-label="Quitar código de descuento"
+                  className="text-riviere-smoke transition-colors hover:text-riviere-ink"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </p>
+              <p className="text-sm tabular-nums">-{COP.format(descuento)}</p>
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <p className="text-xs uppercase tracking-[0.2em] text-riviere-smoke">
               Envío
@@ -254,6 +285,53 @@ export function CheckoutForm() {
             </p>
           </div>
         </div>
+
+        {/* Código de descuento */}
+        {!discount.applied && (
+          <div className="mt-8">
+            <label htmlFor="discount-code" className={LABEL_CLS}>
+              ¿Tienes un código de descuento?
+            </label>
+            <div className="mt-2 flex gap-3">
+              <input
+                id="discount-code"
+                value={discount.input}
+                onChange={(e) => discount.setInput(e.target.value.toUpperCase())}
+                onKeyDown={(e) => {
+                  // Enter aplica el código en vez de enviar el formulario de pago
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void discount.apply();
+                  }
+                }}
+                autoComplete="off"
+                maxLength={32}
+                placeholder="CÓDIGO"
+                aria-invalid={discount.error ? true : undefined}
+                aria-describedby={discount.error ? "discount-code-error" : undefined}
+                className="w-full border-b border-riviere-ink/20 bg-transparent pb-2 font-mono text-sm uppercase outline-none transition-colors placeholder:text-riviere-smoke/40 focus:border-riviere-ink"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void discount.apply()}
+                disabled={discount.loading || !discount.input.trim()}
+                className="shrink-0 border-riviere-ink/30 text-riviere-ink hover:bg-riviere-ink hover:text-white disabled:opacity-40"
+              >
+                {discount.loading ? "Validando..." : "Aplicar"}
+              </Button>
+            </div>
+            {discount.error && (
+              <p
+                id="discount-code-error"
+                role="alert"
+                className="mt-2 text-xs tracking-[0.08em] text-red-600"
+              >
+                {discount.error}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Formulario */}
