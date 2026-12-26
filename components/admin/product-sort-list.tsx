@@ -20,13 +20,12 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
-import { getProductImage } from "@/src/lib/product-images";
 
 type SortProduct = {
   id: string;
   estilo: string;
   nombre: string;
-  hasImage: boolean;
+  thumbUrl: string | null;
 };
 
 function SortableItem({
@@ -68,11 +67,12 @@ function SortableItem({
       </span>
 
       <div className="relative h-12 w-9 flex-shrink-0 overflow-hidden bg-riviere-stone">
-        {product.hasImage && (
+        {product.thumbUrl && (
           <Image
-            src={getProductImage(product.estilo)}
+            src={product.thumbUrl}
             alt={product.estilo}
             fill
+            unoptimized
             sizes="36px"
             className="object-cover"
           />

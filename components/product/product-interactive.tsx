@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { useCart } from "@/src/context/cart-context";
-import type { ProductVariant } from "@/src/lib/products-store";
+import type { ProductImageView, ProductVariant } from "@/src/lib/products-store";
+import { getImageForColor, getMainImage } from "@/src/lib/product-images";
 import { Button } from "@/components/ui/button";
 
 const currencyFormatter = new Intl.NumberFormat("es-CO", {
@@ -19,7 +20,7 @@ interface Props {
   nombre: string;
   precio: number;
   dcto: number | null;
-  imagenDefault: string;
+  images: ProductImageView[];
   variantes: ProductVariant[];
   tallas: string[];   // ya ordenadas (vienen de products-store)
   colores: string[];  // colores únicos (excluyen "")
@@ -35,7 +36,7 @@ export function ProductInteractive({
   nombre,
   precio,
   dcto,
-  imagenDefault,
+  images,
   variantes,
   tallas,
   colores,
@@ -54,8 +55,11 @@ export function ProductInteractive({
   const [colorSeleccionado, setColorSeleccionado] = useState<string>(
     tieneColores ? "" : colorAuto,
   );
-  const [imagenActual, setImagenActual] = useState(imagenDefault);
-  const [imagenCargando, setImagenCargando] = useState(false);
+  const [imagenActivaId, setImagenActivaId] = useState<string | null>(
+    getMainImage(images)?.id ?? null,
+  );
+  const imagenActiva =
+    images.find((i) => i.id === imagenActivaId) ?? getMainImage(images);
   const [tallaSeleccionada, setTallaSeleccionada] = useState<string>("");
   const [cantidad, setCantidad] = useState(1);
   const [added, setAdded] = useState(false);
@@ -107,9 +111,9 @@ export function ProductInteractive({
     setColorSeleccionado(color);
     setAdded(false);
     setCantidad(1);
-    setImagenCargando(true);
-    const colorFile = color.trim().toUpperCase().replace(/\s+/g, "-");
-    setImagenActual(`/images/${estilo}-${colorFile}.png`);
+    // Salta a la foto de ese color si existe; si no, se queda la actual
+    const deColor = images.find((i) => i.color === color);
+    if (deColor) setImagenActivaId(deColor.id);
   }
 
   function handleTallaChange(talla: string) {
@@ -143,7 +147,7 @@ export function ProductInteractive({
         precio: precioFinal,
         precioOriginal: precio,
         dcto: dcto ?? null,
-        imagen: imagenActual,
+        imagen: getImageForColor(images, colorSeleccionado)?.thumbUrl ?? "",
         stockMax: variantStock,
       },
       cantidad,
@@ -171,23 +175,50 @@ export function ProductInteractive({
       {/* Galería */}
       <div className="flex flex-col gap-3">
         <div className="relative aspect-[4/5] overflow-hidden bg-riviere-stone">
-          <Image
-            src={imagenActual}
-            alt={`Camisa RIVIERE estilo ${estilo}`}
-            fill
-            priority
-            sizes="(min-width: 768px) 50vw, 100vw"
-            className={`object-cover transition-opacity duration-300 ${imagenCargando ? "opacity-50" : "opacity-100"}`}
-            onLoad={() => setImagenCargando(false)}
-            onError={() => {
-              setImagenActual(imagenDefault);
-              setImagenCargando(false);
-            }}
-          />
-          {imagenCargando && (
-            <div className="absolute inset-0 animate-pulse bg-riviere-stone/50" />
+          {imagenActiva ? (
+            <Image
+              key={imagenActiva.id}
+              src={imagenActiva.url}
+              alt={`Camisa RIVIERE estilo ${estilo}`}
+              fill
+              priority
+              unoptimized
+              sizes="(min-width: 768px) 50vw, 100vw"
+              className="object-cover"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-xs uppercase tracking-[0.3em] text-riviere-smoke/60">
+              Imagen no disponible
+            </div>
           )}
         </div>
+        {images.length > 1 && (
+          <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
+            {images.map((img, i) => (
+              <button
+                key={img.id}
+                type="button"
+                onClick={() => setImagenActivaId(img.id)}
+                aria-label={`Ver imagen ${i + 1}`}
+                aria-current={img.id === imagenActiva?.id}
+                className={`relative aspect-[4/5] overflow-hidden bg-riviere-stone transition ${
+                  img.id === imagenActiva?.id
+                    ? "ring-1 ring-riviere-ink"
+                    : "opacity-70 hover:opacity-100"
+                }`}
+              >
+                <Image
+                  src={img.thumbUrl}
+                  alt=""
+                  fill
+                  unoptimized
+                  sizes="80px"
+                  className="object-cover"
+                />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Información + controles */}

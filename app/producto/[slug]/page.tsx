@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getProductByEstilo } from "@/src/lib/products-store";
-import { getProductImage } from "@/src/lib/product-images";
 import { getProductStyleCategory } from "@/src/lib/product-display";
 import { ProductInteractive } from "@/components/product/product-interactive";
 
@@ -46,7 +45,7 @@ export default async function ProductPage({
           nombre={product.nombre}
           precio={product.precio}
           dcto={product.dcto}
-          imagenDefault={getProductImage(product.estilo)}
+          images={product.images}
           variantes={product.variantes}
           tallas={product.tallas}
           colores={product.colores}

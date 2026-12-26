@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { getAllProducts } from "@/src/lib/products-store";
-import { getProductImage } from "@/src/lib/product-images";
 import { Button } from "@/components/ui/button";
 import { BulkDiscountControls } from "@/components/admin/bulk-discount-controls";
 
@@ -68,12 +67,13 @@ export default async function AdminProductosPage() {
                   className="transition-colors hover:bg-riviere-bone/40"
                 >
                   <td className="px-4 py-2.5">
-                    {p.hasImage ? (
+                    {p.images[0] ? (
                       <div className="relative h-10 w-8 shrink-0 overflow-hidden bg-riviere-stone">
                         <Image
-                          src={getProductImage(p.estilo)}
+                          src={p.images[0].thumbUrl}
                           alt={p.estilo}
                           fill
+                          unoptimized
                           sizes="32px"
                           className="object-cover"
                         />

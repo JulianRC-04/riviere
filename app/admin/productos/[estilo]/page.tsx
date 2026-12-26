@@ -10,7 +10,6 @@ import {
   TALLA_ORDER,
 } from "@/src/lib/products-store";
 import { generateProductName } from "@/src/lib/product-name";
-import { getProductImage } from "@/src/lib/product-images";
 import { Button } from "@/components/ui/button";
 import { ProductImageManager } from "@/components/admin/product-image-manager";
 import { listProductImages, MAX_IMAGES_PER_PRODUCT } from "@/src/lib/product-gallery";
@@ -137,15 +136,7 @@ export default async function EditProductPage({
                 sizes="96px"
                 className="object-cover"
               />
-            ) : product.hasImage && (
-              <Image
-                src={getProductImage(product.estilo)}
-                alt={product.estilo}
-                fill
-                sizes="96px"
-                className="object-cover"
-              />
-            )}
+            ) : null}
           </div>
           <div className="flex flex-col justify-center gap-1.5">
             <p className="text-xs uppercase tracking-[0.28em] text-riviere-smoke">

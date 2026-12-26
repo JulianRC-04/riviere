@@ -16,7 +16,7 @@ export default async function AdminOrdenPage() {
     id: p.id,
     estilo: p.estilo,
     nombre: p.nombre,
-    hasImage: p.hasImage,
+    thumbUrl: p.images[0]?.thumbUrl ?? null,
   }));
 
   return (

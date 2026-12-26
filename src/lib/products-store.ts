@@ -8,6 +8,16 @@ export type ProductVariant = {
   ubicacion: string;
 };
 
+// Imagen de la galería (Supabase Storage). La primera es la principal.
+export type ProductImageView = {
+  id: string;
+  color: string; // "" = general
+  url: string;
+  thumbUrl: string;
+  width: number;
+  height: number;
+};
+
 export type ProductOverride = {
   precio?: number;
   dcto?: number | null;
@@ -32,6 +42,7 @@ export type MergedProduct = {
   nombre: string;
   material?: string;
   variantes: ProductVariant[];
+  images: ProductImageView[];
   // Campos derivados para compatibilidad con filtros y display
   tallas: string[];   // tallas únicas entre todas las variantes
   colores: string[];  // colores únicos (excluye "")
@@ -53,6 +64,12 @@ type DBProduct = {
   nombre: string;
   material: string | null;
   variantes: Array<{ id: string; talla: string; color: string; cantidad: number; ubicacion: string }>;
+  images: ProductImageView[];
+};
+
+const IMAGES_INCLUDE = {
+  orderBy: [{ sortOrder: "asc" as const }, { createdAt: "asc" as const }],
+  select: { id: true, color: true, url: true, thumbUrl: true, width: true, height: true },
 };
 
 export const TALLA_ORDER = ["S", "S-M", "M", "M-L", "L", "L-XL", "XL", "XL-XXL", "XXL"];
@@ -89,6 +106,7 @@ function toMerged(p: DBProduct): MergedProduct {
     nombre: p.nombre,
     material: p.material ?? undefined,
     variantes,
+    images: p.images,
     tallas,
     colores,
     cantidad,
@@ -98,7 +116,7 @@ function toMerged(p: DBProduct): MergedProduct {
 export async function getAllProducts(): Promise<MergedProduct[]> {
   const rows = await prisma.product.findMany({
     orderBy: [{ sortOrder: "asc" }, { estilo: "asc" }],
-    include: { variantes: true },
+    include: { variantes: true, images: IMAGES_INCLUDE },
   });
   return rows.map(toMerged);
 }
@@ -171,7 +189,7 @@ export async function getProductByEstilo(
 ): Promise<MergedProduct | null> {
   const row = await prisma.product.findFirst({
     where: { estilo: { equals: estilo, mode: "insensitive" } },
-    include: { variantes: true },
+    include: { variantes: true, images: IMAGES_INCLUDE },
   });
   return row ? toMerged(row) : null;
 }
