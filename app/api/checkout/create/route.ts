@@ -227,10 +227,11 @@ export async function POST(req: NextRequest) {
     const amountInCents = total * 100;
     const integrityHash = generateIntegrityHash(reference, amountInCents);
 
-    const origin =
+    const origin = (
       process.env.NEXT_PUBLIC_APP_URL?.trim() ||
       req.headers.get("origin") ||
-      "http://localhost:3000";
+      "http://localhost:3000"
+    ).replace(/\/+$/, "");
 
     const redirectUrl = `${origin}/checkout/resultado?ref=${reference}`;
 
